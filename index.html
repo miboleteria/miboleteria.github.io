@@ -187,7 +187,7 @@ tr.dudoso td{background:var(--accent-soft)}
       </div>
       <form id="f-venta" class="grid" autocomplete="off">
         <div class="field"><label class="label">Fecha de venta</label><button class="btn" type="button" id="v-tarde-btn" title="Para cargar boletos de otro día">Hoy · cargar atrasada</button></div>
-        <div class="field"><label class="label" for="v-tipo">Tipo</label><select id="v-tipo"><option value="">Venta normal</option><option value="cud">Pase CUD (sin cargo)</option><option value="canje">Canje (sin cargo)</option><option value="devolucion">Devolución (boleto en negativo)</option><option value="anulado">Anulado (boleto que no se usó)</option></select></div>
+        <div class="field"><label class="label" for="v-tipo">Tipo</label><select id="v-tipo"><option value="">Venta normal</option><option value="cud">Pase CUD (sin cargo)</option><option value="canje">Canje (sin cargo)</option><option value="seguro">Cambio de fecha o canje: solo seguro</option><option value="devolucion">Devolución (boleto en negativo)</option><option value="anulado">Anulado (boleto que no se usó)</option></select></div>
         <div class="field"><label class="label" for="v-emp">Empresa</label><select id="v-emp" required></select></div>
         <div class="field"><label class="label" for="v-bol">N.º de boleto</label><input id="v-bol" class="num" required></div>
         <div class="field"><label class="label" for="v-dest">Destino</label><input id="v-dest" placeholder="Opcional"></div>
@@ -519,6 +519,9 @@ tr.dudoso td{background:var(--accent-soft)}
       <div class="field"><label class="label" for="e-motivo">Motivo</label>
         <select id="e-motivo"><option value="">Elegí el motivo</option><option>Error de carga</option><option>Cambio de fecha de viaje</option><option>Cambio de pasaje</option><option>Pasajero canceló</option><option>Otro</option></select></div>
     </div>
+    <div class="tarde-box" id="e-seg-w" hidden><label class="chk"><input type="checkbox" id="e-seg"> <b id="e-seg-l">Se cobró el seguro</b></label>
+      <div class="row" style="margin-top:6px"><div class="field" style="min-width:200px"><label class="label" for="e-seg-m">Se cobró por</label><select id="e-seg-m"></select></div></div>
+      <div class="hint">En esta empresa, cada cambio de fecha o de pasaje cobra el seguro al pasajero. Queda registrado aparte, sin comisión, para rendirlo a la empresa.</div></div>
     <div class="field"><label class="label" for="e-nota">Nota (opcional)</label><input id="e-nota" placeholder="Ej. pasa del 20/10 al 22/10"></div>
     <div class="row" id="e-botones"></div>
     <div><div class="label" style="margin-bottom:6px">Historial de esta venta</div><ul class="hist" id="e-hist"></ul></div>
@@ -782,7 +785,14 @@ let tab=(()=>{const h=location.hash.slice(1);return ['vender','planilla','cajas'
 
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
 function ventas(){const m=new Map([...pend,...devs,...recent]);return [...m.values()].sort((a,b)=>b.ts-a.ts)}
-const TIPOS={cud:'Pase CUD',canje:'Canje'};const SINCARGO={id:'sincargo',nombre:'Sin cargo'};
+const TIPOS={cud:'Pase CUD',canje:'Canje',seguro:'Seguro'};
+/* Seguro fijo NO comisionable que cobra una empresa por cada movimiento de boleto (ej. 20 de Junio, $1.500).
+   Va incluido en el importe del boleto; la comisión se calcula sobre (importe - seguro). */
+const segEmp=e=>(e&&+e.seguro>0)?+e.seguro:0;
+function segAplica(e,boleto,fecha){const m=segEmp(e);if(!m)return 0;
+  const d=parseInt(e.seguroDesde,10);if(d>0){const n=numBol(boleto);if(n===null||n<d)return 0}
+  if(e.seguroFecha&&fecha&&fecha<e.seguroFecha)return 0;return m}
+const comCalc=(e,importe,seg)=>{const p=Number(e&&e.comision)||0;return importe>0?r2(Math.max(0,importe-(seg||0))*p/100):r2(importe*p/100)};const SINCARGO={id:'sincargo',nombre:'Sin cargo'};
 const normTipo=x=>{const t=slug(x||'');return /cud|discap/.test(t)?'cud':/canje|cambio/.test(t)?'canje':''};
 const CANALES={whatsapp:'WhatsApp',presencial:'Presencial'};const canalTxt=c=>CANALES[c]||'Sin dato';
 const normCanal=x=>{const t=slug(x||'');return /wsp|whats|wpp|^w$/.test(t)?'whatsapp':/presen|local|mostr|^p$/.test(t)?'presencial':''};
@@ -825,7 +835,7 @@ function fillSelects(){
 }
 
 /* ---------- totales ---------- */
-function sumar(list){const t={n:0,total:0,com:0};for(const v of list){if(v.tipo!=='devolucion')t.n++;t.total+=v.importe;t.com+=v.comision}t.total=r2(t.total);t.com=r2(t.com);return t}
+function sumar(list){const t={n:0,total:0,com:0,seg:0};for(const v of list){if(v.tipo!=='devolucion'&&v.tipo!=='seguro')t.n++;t.total+=v.importe;t.com+=v.comision;if(v.tipo!=='devolucion')t.seg+=(+v.seguro||0)}t.total=r2(t.total);t.com=r2(t.com);t.seg=r2(t.seg);return t}
 function agrupar(list,key,name){const m=new Map();for(const v of list){const k=v[key];if(!m.has(k))m.set(k,{nombre:v[name]+(key==='medioId'&&medioDirecto(k)?' (cobra la empresa)':''),items:[]});m.get(k).items.push(v)}return [...m.values()].map(g=>({nombre:g.nombre,...sumar(g.items)})).sort((a,b)=>b.total-a.total)}
 function estado(v){
   if(v.anulada&&v.devolucionPend)return '<span class="chip warn">Anulada · a descontar</span>';
@@ -863,9 +873,9 @@ const ajPend=eid=>ajustes.filter(a=>a.empresaId===eid&&!a.rendicionId);
 const DIRECTO='__empresa';
 const medioDirecto=mid=>(byId(cfg.medios,mid)||{}).cuentaId===DIRECTO;
 const esDirecta=v=>v&&(v.directo!=null?!!v.directo:medioDirecto(v.medioId));
-function calcRend(p,eid){const a=sumar(p.vs),d=sumar(p.ds);const total=r2(a.total-d.total),com=r2(a.com-d.com);const aj=eid?ajPend(eid):[];const tAj=r2(aj.reduce((s,x)=>s+(AJ[x.tipo]?AJ[x.tipo].signo:-1)*(+x.monto||0),0));
+function calcRend(p,eid){const a=sumar(p.vs),d=sumar(p.ds);const total=r2(a.total-d.total),com=r2(a.com-d.com),seg=r2(a.seg-d.seg);const aj=eid?ajPend(eid):[];const tAj=r2(aj.reduce((s,x)=>s+(AJ[x.tipo]?AJ[x.tipo].signo:-1)*(+x.monto||0),0));
   const dir=r2(p.vs.filter(esDirecta).reduce((s,v)=>s+(+v.importe||0),0)-p.ds.filter(esDirecta).reduce((s,v)=>s+(+v.importe||0),0));
-  return {n:a.n,nd:d.n,vendido:a.total,devol:d.total,total,com,aj,tAj,dir,cobrado:r2(total-dir),neto:r2(total-dir-com+tAj)}}
+  return {seg,n:a.n,nd:d.n,vendido:a.total,devol:d.total,total,com,aj,tAj,dir,cobrado:r2(total-dir),neto:r2(total-dir-com+tAj)}}
 const netoTxt=(n,e)=>n<0?`${esc(e)} le debe a la boletería`:'A rendir';
 
 /* ---------- vistas ---------- */
@@ -957,7 +967,8 @@ function renderVender(){
   $('#mc-tit').textContent=vend?`Caja de hoy · ${vend.nombre}`:'Mi caja de hoy';
   const emp=byId(cfg.empresas,$('#v-emp').value), imp=parseFloat($('#v-imp').value);
   $('#v-bol').placeholder=emp?fmtPh(emp.id):'';
-  if(!confirmKey||!confirmKey.startsWith('dup:')){if(avisoH&&!(imp>0))$('#v-hint').innerHTML=avisoH;else $('#v-hint').textContent=emp&&imp>0?`Comisión de esta venta: ${fmt(r2(imp*emp.comision/100))} (${emp.comision}% de ${emp.nombre})`:''}
+  if(!confirmKey||!confirmKey.startsWith('dup:')){if(avisoH&&!(imp>0))$('#v-hint').innerHTML=avisoH;else{const tp=$('#v-tipo').value,sg=tp==='seguro'?imp:(!tp?segAplica(emp,$('#v-bol').value,tardeOn&&$('#v-fv').value?$('#v-fv').value:hoy()):0);
+    $('#v-hint').textContent=tp==='seguro'&&emp?(segEmp(emp)?`Seguro de ${emp.nombre}: sin comisión, se rinde completo a la empresa.`:`${emp.nombre} no tiene seguro cargado en Configuración.`):emp&&imp>0?`Comisión de esta venta: ${fmt(comCalc(emp,imp,sg))} (${emp.comision}% de ${emp.nombre})${sg?` · incluye seguro de ${fmt(sg)} sin comisión`:''}`:''}}
   $('[data-act="pdf-caja-mia"]').hidden=!downloads||!vend;
   if(!vend){$('#mc-tot').innerHTML='<div class="empty">Elegí tu nombre arriba para ver tu caja.</div>';$('#mc-list').innerHTML='';return}
   const mias=ventas().filter(v=>v.vendedoraId===vid&&v.fecha===f);
@@ -1011,7 +1022,7 @@ function renderRendir(){
       ${hq.length?`<div class="mal" style="margin-top:4px">Faltan cargar: ${hq.slice(0,15).map(x=>x.n).join(', ')}${hq.length>15?'…':''}. Puede ser la diferencia.</div>`:''}
     </details>`:'';
     const ctrl=hay&&downloads?`<button class="btn small" data-act="pdf-ctrl" data-id="${e.id}">PDF para controlar</button>`:'';
-    return `<div class="ticket"><header><h3>${esc(e.nombre)}</h3><span class="chip acc">${e.comision}%</span></header><div class="hint">Rinde: ${esc(e.dias||'sin definir')} · Ventas ${perTxt(desde,hasta)}</div>${fuera?`<div class="hint">Quedan ${fuera} boleto${fuera===1?'':'s'} pendiente${fuera===1?'':'s'} fuera de estas fechas (se rinden después).</div>`:''}<dl class="lines"><dt>Boletos a rendir</dt><dd>${c.n}</dd><dt>Total vendido</dt><dd>${fmt(c.vendido)}</dd>${c.nd?`<dt>Anulados ya rendidos (${c.nd})</dt><dd>- ${fmt(c.devol)}</dd>`:''}${c.dir?`<dt>Ya cobrado por la empresa <span class="hint">(tarjeta, QR, link…)</span></dt><dd>- ${fmt(c.dir)}</dd><dt>Cobrado por la boletería</dt><dd>${fmt(c.cobrado)}</dd>`:''}<dt>Tu comisión</dt><dd>- ${fmt(c.com)}</dd>${c.aj.map(a=>`<dt>${esc(AJ[a.tipo]?AJ[a.tipo].t:'Ajuste')}: ${esc(a.motivo)}</dt><dd>${(AJ[a.tipo]&&AJ[a.tipo].signo>0)?'+':'-'} ${fmt(+a.monto)}</dd>`).join('')}<dt class="tot">${netoTxt(c.neto,e.nombre)}</dt><dd class="tot">${fmt(Math.abs(c.neto))}</dd></dl>${p.vs.length?`<details${medF.r.size?' open':''}><summary class="hint" style="cursor:pointer">Ver ${medF.r.size?`los ${vf.length} de ${esc(medTxt('r'))} (de ${p.vs.length})`:`los ${p.vs.length} boleto${p.vs.length===1?'':'s'}`}</summary><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Boleto</th><th>Destino</th><th>Medio de pago</th><th class="r">Importe</th></tr></thead><tbody>${[...vf].sort((x,y)=>x.fecha<y.fecha?-1:x.fecha>y.fecha?1:x.ts-y.ts).map(v=>`<tr><td class="mono">${dmy(v.fecha)}</td><td class="mono">${esc(v.boleto)}</td><td>${esc(v.destino||'-')}</td><td>${esc(v.medio||'—')}</td><td class="r mono">${fmt(v.importe)}</td></tr>`).join('')}</tbody></table></div><div class="label" style="margin-top:6px">Por medio de pago</div>${vf.length?porMedio(vf):'<div class="empty">Ninguno con ese medio.</div>'}</details>`:''}${quick}${ctrl}${btn}</div>`}).join('');
+    return `<div class="ticket"><header><h3>${esc(e.nombre)}</h3><span class="chip acc">${e.comision}%</span></header><div class="hint">Rinde: ${esc(e.dias||'sin definir')} · Ventas ${perTxt(desde,hasta)}</div>${fuera?`<div class="hint">Quedan ${fuera} boleto${fuera===1?'':'s'} pendiente${fuera===1?'':'s'} fuera de estas fechas (se rinden después).</div>`:''}<dl class="lines"><dt>Boletos a rendir</dt><dd>${c.n}</dd><dt>Total vendido</dt><dd>${fmt(c.vendido)}</dd>${c.seg?`<dt>Incluye seguros (sin comisión)</dt><dd>${fmt(c.seg)}</dd>`:''}${c.nd?`<dt>Anulados ya rendidos (${c.nd})</dt><dd>- ${fmt(c.devol)}</dd>`:''}${c.dir?`<dt>Ya cobrado por la empresa <span class="hint">(tarjeta, QR, link…)</span></dt><dd>- ${fmt(c.dir)}</dd><dt>Cobrado por la boletería</dt><dd>${fmt(c.cobrado)}</dd>`:''}<dt>Tu comisión</dt><dd>- ${fmt(c.com)}</dd>${c.aj.map(a=>`<dt>${esc(AJ[a.tipo]?AJ[a.tipo].t:'Ajuste')}: ${esc(a.motivo)}</dt><dd>${(AJ[a.tipo]&&AJ[a.tipo].signo>0)?'+':'-'} ${fmt(+a.monto)}</dd>`).join('')}<dt class="tot">${netoTxt(c.neto,e.nombre)}</dt><dd class="tot">${fmt(Math.abs(c.neto))}</dd></dl>${p.vs.length?`<details${medF.r.size?' open':''}><summary class="hint" style="cursor:pointer">Ver ${medF.r.size?`los ${vf.length} de ${esc(medTxt('r'))} (de ${p.vs.length})`:`los ${p.vs.length} boleto${p.vs.length===1?'':'s'}`}</summary><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Boleto</th><th>Destino</th><th>Medio de pago</th><th class="r">Importe</th></tr></thead><tbody>${[...vf].sort((x,y)=>x.fecha<y.fecha?-1:x.fecha>y.fecha?1:x.ts-y.ts).map(v=>`<tr><td class="mono">${dmy(v.fecha)}</td><td class="mono">${esc(v.boleto)}</td><td>${esc(v.destino||'-')}</td><td>${esc(v.medio||'—')}</td><td class="r mono">${fmt(v.importe)}</td></tr>`).join('')}</tbody></table></div><div class="label" style="margin-top:6px">Por medio de pago</div>${vf.length?porMedio(vf):'<div class="empty">Ninguno con ese medio.</div>'}</details>`:''}${quick}${ctrl}${btn}</div>`}).join('');
   for(const e of emps)pintarCtl(e.id);
   fillSelect($('#na-emp'),activos(cfg.empresas),{placeholder:'Elegí'});$('#na-ayuda').textContent=(AJ[$('#na-tipo').value]||{}).ayuda||'';
   const pj=ajustes.filter(a=>!a.rendicionId).sort((a,b)=>a.ts-b.ts);
@@ -1048,7 +1059,7 @@ function renderConfig(){
     ?`<span class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn small danger" data-act="del-si" data-tipo="${tipo}" data-id="${id}">Quitar</button><button class="btn small" data-act="cancelar">No</button></span>`
     :`<button class="btn small" data-act="del" data-tipo="${tipo}" data-id="${id}">Quitar</button>`;
   const e=activos(cfg.empresas);
-  $('#k-emp').innerHTML=e.length?e.map(x=>`<div class="item emp"><input data-edit="empresas:${x.id}:nombre" value="${esc(x.nombre)}" aria-label="Nombre"><input class="num" type="number" min="0" max="100" step="0.01" data-edit="empresas:${x.id}:comision" value="${x.comision}" aria-label="Comisión %"><input data-edit="empresas:${x.id}:dias" value="${esc(x.dias||'')}" placeholder="Días de rendición" aria-label="Días de rendición"><input class="num" data-edit="empresas:${x.id}:serie" value="${esc(x.serie||'')}" placeholder="Serie" title="Serie actual: lo que va antes del número y se repite en todos los boletos (ej. 188, o 030-695). Si cambia, poné la nueva y la numeración arranca aparte." aria-label="Serie actual"><input class="num" data-edit="empresas:${x.id}:digitos" value="${esc(x.digitos||'')}" placeholder="Dígitos" title="Cuántos números tiene el boleto sin la serie: 4, 5, o un rango como 3-4. Si alguien carga otra cantidad, la app no lo deja guardar." aria-label="Cantidad de dígitos">${delBtn('empresas',x.id)}</div>`).join('')+`<div class="hint"><b>Serie</b>: lo que va antes del número y se repite en todos los boletos (Platabus 188, Crucero del Norte 030). Si alguien la escribe, la app la saca sola. Cuando la empresa pase a una serie nueva, cambiala acá: la numeración vieja queda aparte. <b>Dígitos</b>: cuántos números tiene el boleto sin la serie (4, 5, o 3-4). Si se carga otra cantidad, la app no deja guardar y pide revisar. Las letras (ej. PRN-) se sacan solas.</div>`:'<div class="empty">Cargá tus 5 empresas con su porcentaje de comisión.</div>';
+  $('#k-emp').innerHTML=e.length?e.map(x=>`<div class="item emp"><input data-edit="empresas:${x.id}:nombre" value="${esc(x.nombre)}" aria-label="Nombre"><input class="num" type="number" min="0" max="100" step="0.01" data-edit="empresas:${x.id}:comision" value="${x.comision}" aria-label="Comisión %"><input data-edit="empresas:${x.id}:dias" value="${esc(x.dias||'')}" placeholder="Días de rendición" aria-label="Días de rendición"><input class="num" data-edit="empresas:${x.id}:serie" value="${esc(x.serie||'')}" placeholder="Serie" title="Serie actual: lo que va antes del número y se repite en todos los boletos (ej. 188, o 030-695). Si cambia, poné la nueva y la numeración arranca aparte." aria-label="Serie actual"><input class="num" data-edit="empresas:${x.id}:digitos" value="${esc(x.digitos||'')}" placeholder="Dígitos" title="Cuántos números tiene el boleto sin la serie: 4, 5, o un rango como 3-4. Si alguien carga otra cantidad, la app no lo deja guardar." aria-label="Cantidad de dígitos">${delBtn('empresas',x.id)}</div>`).join('')+`<div class="hint"><b>Serie</b>: lo que va antes del número y se repite en todos los boletos (Platabus 188, Crucero del Norte 030). Si alguien la escribe, la app la saca sola. Cuando la empresa pase a una serie nueva, cambiala acá: la numeración vieja queda aparte. <b>Dígitos</b>: cuántos números tiene el boleto sin la serie (4, 5, o 3-4). Si se carga otra cantidad, la app no deja guardar y pide revisar. Las letras (ej. PRN-) se sacan solas.</div>`+`<div class="ticket" style="margin-top:6px"><h3>Seguro por movimiento (no comisionable)</h3><div class="hint">Para empresas que cobran un seguro fijo en cada boleto, cambio de fecha o canje (ej. 20 de Junio, $1.500). Va incluido en el precio del boleto: la comisión se calcula sin el seguro. Dejá el monto vacío si la empresa no cobra seguro. <b>Desde boleto N.º</b>: primer boleto que ya lo incluye.</div>${e.map(x=>`<div class="item g5" style="align-items:end"><b>${esc(x.nombre)}</b><div class="field"><label class="label">Seguro $</label><input class="num" type="number" min="0" step="0.01" data-edit="empresas:${x.id}:seguro" value="${x.seguro||''}" aria-label="Seguro de ${esc(x.nombre)}"></div><div class="field"><label class="label">Desde boleto N.º</label><input class="num" inputmode="numeric" data-edit="empresas:${x.id}:seguroDesde" value="${esc(x.seguroDesde||'')}" aria-label="Desde qué boleto rige el seguro"></div><div class="field"><label class="label">Desde fecha</label><input type="date" data-edit="empresas:${x.id}:seguroFecha" value="${esc(x.seguroFecha||'')}" aria-label="Desde qué fecha rige el seguro"></div>${segEmp(x)?`<button class="btn small" data-act="seg-aplicar" data-id="${x.id}" title="Recalcula la comisión de los boletos ya cargados que incluyen el seguro">Aplicar a lo ya cargado</button>`:'<span></span>'}</div>`).join('')}</div>`:'<div class="empty">Cargá tus 5 empresas con su porcentaje de comisión.</div>';
   const v=activos(cfg.vendedoras);
   $('#k-vend').innerHTML=v.length?v.map(x=>`<div class="item"><input data-edit="vendedoras:${x.id}:nombre" value="${esc(x.nombre)}" aria-label="Nombre"><input class="num" type="number" min="0" step="0.01" placeholder="$ hora normal" title="Hora normal" data-edit="vendedoras:${x.id}:valorHora" value="${x.valorHora??''}" aria-label="Valor hora normal"><input class="num" type="number" min="0" step="0.01" placeholder="$ hora finde/feriado" title="Hora fin de semana o feriado" data-edit="vendedoras:${x.id}:valorFinde" value="${x.valorFinde??''}" aria-label="Valor hora fin de semana o feriado">${delBtn('vendedoras',x.id)}</div>`).join(''):'<div class="empty">Agregá a las 4 vendedoras.</div>';
   const du=activos(cfg.duenas),sp=r2(du.reduce((s,d)=>s+(+d.pct||0),0));
@@ -1082,7 +1093,7 @@ function abrirEditor(id){
   editId=id;confirmKey=null;
   fillSelect($('#e-emp'),cfg.empresas.filter(e=>e.activo!==false||e.id===v.empresaId),{label:e=>`${e.nombre} (${e.comision}%)`});
   fillSelect($('#e-medio'),cfg.medios.filter(m=>m.activo!==false||m.id===v.medioId));
-  $('#e-fecha').value=v.fecha;$('#e-viaje').value=v.viaje||'';$('#e-emp').value=v.empresaId;$('#e-bol').value=v.boleto;$('#e-dest').value=v.destino||'';$('#e-imp').value=v.importe;$('#e-medio').value=v.medioId;$('#e-canal').value=v.canal||'';$('#e-motivo').value='';$('#e-nota').value='';
+  $('#e-fecha').value=v.fecha;$('#e-viaje').value=v.viaje||'';$('#e-emp').value=v.empresaId;$('#e-bol').value=v.boleto;$('#e-dest').value=v.destino||'';$('#e-imp').value=v.importe;$('#e-medio').value=v.medioId;$('#e-canal').value=v.canal||'';$('#e-motivo').value='';$('#e-nota').value='';$('#e-seg').checked=false;fillSelect($('#e-seg-m'),activos(cfg.medios));pintarSegEd();
   const bloq=v.rendida||v.anulada||v.tipo==='devolucion'||v.devuelto>0;
   ['#e-fecha','#e-imp','#e-medio'].forEach(s=>$(s).disabled=bloq);
   $('#e-emp').disabled=v.rendida||v.tipo==='devolucion'||v.devuelto>0;
@@ -1105,7 +1116,7 @@ function renderEditorBotones(){
   let b='';
   if(!v.anulada&&confirmKey==='e-dev'){
     const ms=activos(cfg.medios);
-    b=`<div class="ticket" style="width:100%;border-style:solid;border-color:var(--warn)"><h3>Devolución al pasajero</h3><div class="hint">Si la empresa cobra una multa por anular, poné solo lo que se le devolvió al pasajero: la diferencia queda como retención para la empresa y la comisión se calcula sobre esa retención.</div><div class="grid"><div class="field"><label class="label" for="ed-monto">Monto devuelto al pasajero $</label><input id="ed-monto" class="num" type="number" min="0" step="0.01" inputmode="decimal" value="${v.importe}"></div><div class="field"><label class="label" for="ed-bol">N.º de boleto de devolución</label><input id="ed-bol" class="num" placeholder="Si la empresa emite uno nuevo"></div><div class="field"><label class="label" for="ed-medio">Se le devolvió por</label><select id="ed-medio">${ms.map(m=>`<option value="${esc(m.id)}"${m.id===v.medioId?' selected':''}>${esc(m.nombre)}</option>`).join('')}</select></div></div><dl class="lines" id="ed-calc"></dl><div class="row"><button class="btn danger" data-act="e-dev-si">Registrar devolución</button><button class="btn" data-act="e-dev-no">Cancelar</button></div></div>`;
+    b=`<div class="ticket" style="width:100%;border-style:solid;border-color:var(--warn)"><h3>Devolución al pasajero</h3><div class="hint">Si la empresa cobra una multa por anular, poné solo lo que se le devolvió al pasajero: la diferencia queda como retención para la empresa y la comisión se calcula sobre esa retención.${+v.seguro>0?` El seguro de ${fmt(+v.seguro)} no se devuelve: lo pierde el pasajero.`:''}</div><div class="grid"><div class="field"><label class="label" for="ed-monto">Monto devuelto al pasajero $</label><input id="ed-monto" class="num" type="number" min="0" step="0.01" inputmode="decimal" value="${r2(v.importe-(+v.seguro||0))}"></div><div class="field"><label class="label" for="ed-bol">N.º de boleto de devolución</label><input id="ed-bol" class="num" placeholder="Si la empresa emite uno nuevo"></div><div class="field"><label class="label" for="ed-medio">Se le devolvió por</label><select id="ed-medio">${ms.map(m=>`<option value="${esc(m.id)}"${m.id===v.medioId?' selected':''}>${esc(m.nombre)}</option>`).join('')}</select></div></div><dl class="lines" id="ed-calc"></dl><div class="row"><button class="btn danger" data-act="e-dev-si">Registrar devolución</button><button class="btn" data-act="e-dev-no">Cancelar</button></div></div>`;
     $('#e-botones').innerHTML=b;calcDev();return;
   }
   if(v.anulada)b+=`<button class="btn primary" data-act="e-guardar">Guardar corrección</button>`;
@@ -1122,7 +1133,7 @@ function renderEditorBotones(){
 function calcDev(){
   const v=ventas().find(x=>x.id===editId),el=$('#ed-calc');if(!v||!el)return;
   const mo=r2(parseFloat($('#ed-monto').value)||0),ret=r2(v.importe-mo),pct=+v.comisionPct||0;
-  el.innerHTML=mo>v.importe?'<dt class="mal">No puede ser más que lo que pagó</dt><dd></dd>':`<dt>Pagó</dt><dd>${fmt(v.importe)}</dd><dt>Se le devuelve</dt><dd>- ${fmt(mo)}</dd><dt class="tot">Retención (multa de la empresa)</dt><dd class="tot">${fmt(ret)}</dd><dt>Comisión sobre la retención (${pct}%)</dt><dd>${fmt(r2(ret*pct/100))}</dd>`;
+  el.innerHTML=mo>v.importe?'<dt class="mal">No puede ser más que lo que pagó</dt><dd></dd>':`<dt>Pagó</dt><dd>${fmt(v.importe)}</dd><dt>Se le devuelve</dt><dd>- ${fmt(mo)}</dd><dt class="tot">Retención (multa de la empresa)</dt><dd class="tot">${fmt(ret)}</dd>${+v.seguro>0?`<dt>De la retención, seguro (sin comisión)</dt><dd>${fmt(Math.min(ret,+v.seguro))}</dd>`:''}<dt>Comisión sobre la retención (${pct}%)</dt><dd>${fmt(r2(Math.max(0,ret-(+v.seguro||0))*pct/100))}</dd>`;
 }
 document.addEventListener('input',e=>{if(e.target.id==='ed-monto')calcDev()});
 document.addEventListener('change',e=>{if(e.target.id==='r-cta')LS.set('ctaRend',e.target.value||'-')});
@@ -1147,6 +1158,10 @@ function cerrarEditor(){editId=null;confirmKey=null;$('#editor').hidden=true}
 $('#editor').addEventListener('click',e=>{if(e.target.id==='editor')cerrarEditor()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&editId)cerrarEditor()});
 
+function pintarSegEd(){const v=ventas().find(x=>x.id===editId),e=v&&byId(cfg.empresas,$('#e-emp').value||v.empresaId),m=$('#e-motivo').value;
+  const ver=!!(v&&!v.anulada&&v.tipo!=='devolucion'&&v.tipo!=='seguro'&&segEmp(e)&&(m==='Cambio de fecha de viaje'||m==='Cambio de pasaje'));
+  $('#e-seg-w').hidden=!ver;if(ver)$('#e-seg-l').textContent=`Se cobró el seguro de ${fmt(segEmp(e))} al pasajero`}
+$('#e-motivo').addEventListener('change',pintarSegEd);
 async function guardarEdicion(){
   if(!puede())return;
   const v=ventas().find(x=>x.id===editId);if(!v)return;
@@ -1162,18 +1177,23 @@ async function guardarEdicion(){
   const cambios={},det=[];
   for(const k in nuevo){if(String(nuevo[k]??'')!==String(v[k]??'')){cambios[k]=nuevo[k];det.push(`${nombres[k]} ${show(k,v[k])} → ${show(k,nuevo[k])}`)}}
   const nota=$('#e-nota').value.trim();
-  if(!det.length&&!nota){toast('No cambiaste nada');return}
+  const segOn=!$('#e-seg-w').hidden&&$('#e-seg').checked,segE=byId(cfg.empresas,nuevo.empresaId||v.empresaId),segM=byId(cfg.medios,$('#e-seg-m').value);
+  if(segOn&&!segM){toast('Elegí por dónde se cobró el seguro');return}
+  if(!det.length&&!nota&&!segOn){toast('No cambiaste nada');return}
   if(!motivo){toast('Elegí el motivo del cambio');$('#e-motivo').focus();return}
   if(motivo==='Pasajero canceló'){toast('Para una cancelación usá "Anular pasaje"');return}
   if(cambios.empresaId){const e=byId(cfg.empresas,cambios.empresaId);cambios.empresa=e.nombre}
   if(cambios.medioId)cambios.medio=byId(cfg.medios,cambios.medioId).nombre;
-  if(cambios.empresaId||cambios.importe!==undefined){const e=byId(cfg.empresas,nuevo.empresaId);cambios.comisionPct=Number(e.comision);cambios.comision=r2(nuevo.importe*e.comision/100)}
+  if(cambios.empresaId||cambios.importe!==undefined){const e=byId(cfg.empresas,nuevo.empresaId);cambios.comisionPct=Number(e.comision);const sg=v.tipo==='seguro'?nuevo.importe:(!v.tipo?segAplica(e,nuevo.boleto,nuevo.fecha):0);cambios.seguro=sg;cambios.comision=comCalc(e,nuevo.importe,sg)}
   cambios.historial=[...(v.historial||[]),{ts:Date.now(),quien:quien(),motivo,detalle:det.join('; '),nota}];
   try{await db.doc('ventas/'+v.id).update(cambios);
     if(cambios.boleto&&!v.anulada&&(motivo==='Cambio de fecha de viaje'||motivo==='Cambio de pasaje')&&v.boleto){
       await db.collection('ventas').add({fecha:hoy(),ts:Date.now(),empresaId:v.empresaId,empresa:v.empresa,boleto:v.boleto,destino:v.destino||'',viaje:v.viaje||'',importe:0,medioId:SINCARGO.id,medio:SINCARGO.nombre,tipo:'',canal:v.canal||'',vendedoraId:v.vendedoraId,vendedora:v.vendedora,comisionPct:+v.comisionPct||0,comision:0,anulada:true,anuladaTs:Date.now(),motivoAnulacion:`${motivo}: reemplazado por el boleto ${cambios.boleto}`,rendida:false,devolucionPend:false,rendicionId:null,refId:v.id,historial:[{ts:Date.now(),quien:quien(),motivo:'Boleto anulado por '+motivo.toLowerCase(),detalle:`Reemplazado por el boleto ${cambios.boleto}`,nota}]});
       toast(`Cambios guardados · el boleto ${v.boleto} quedó registrado como anulado`)}
     else toast('Cambios guardados');
+    if(segOn){const vd=byId(cfg.vendedoras,$('#v-vend').value)||{id:v.vendedoraId,nombre:v.vendedora},mo=segEmp(segE);
+      await db.collection('ventas').add({fecha:hoy(),ts:Date.now(),empresaId:segE.id,empresa:segE.nombre,boleto:nuevo.boleto,serie:serAct(segE.id)||serIni(segE.id),destino:nuevo.destino||'',viaje:nuevo.viaje||'',importe:mo,medioId:segM.id,medio:segM.nombre,tipo:'seguro',canal:nuevo.canal||v.canal||'',vendedoraId:vd.id,vendedora:vd.nombre,comisionPct:Number(segE.comision),seguro:mo,comision:0,anulada:false,rendida:false,devolucionPend:false,rendicionId:null,refId:v.id,historial:[{ts:Date.now(),quien:quien(),motivo:'Seguro por '+motivo.toLowerCase(),detalle:`Boleto ${nuevo.boleto}: seguro ${fmt(mo)} cobrado por ${segM.nombre}`,nota}]});
+      toast(`Cambios guardados · seguro de ${fmt(mo)} registrado`)}
     cerrarEditor()}catch(e){fallo(e,'No se pudo guardar. Probá de nuevo.')}
 }
 async function anularVenta(){
@@ -1281,7 +1301,7 @@ function pdfControl(eid){
     y=subt(doc,y,'Por medio de pago');y=tablaPDF(doc,y,['Medio de pago','Boletos',R('Importe')],g.map(x=>[x.nombre,x.n,R(fmt(x.total))]));
     if(p.ds.length){y=subt(doc,y,'Anulados ya rendidos que se descuentan');y=tablaPDF(doc,y,['Fecha','Boleto','Destino',R('Importe')],p.ds.map(v=>[dmy(v.fecha),v.boleto,v.destino||'-',R('- '+fmt(v.importe))]))}
     y=subt(doc,y,'Totales');
-    y=tablaPDF(doc,y,['Concepto',R('Importe')],[['Total vendido',R(fmt(c.vendido))],...(c.devol?[['Anulados descontados',R('- '+fmt(c.devol))]]:[]),...(c.dir?[['Ya cobrado por la empresa (tarjeta, QR, link)',R('- '+fmt(c.dir))]]:[]),['Comisión de la boletería',R('- '+fmt(c.com))],...c.aj.map(a=>[((AJ[a.tipo]||{}).t||'Ajuste')+': '+a.motivo,R(((AJ[a.tipo]&&AJ[a.tipo].signo>0)?'+ ':'- ')+fmt(+a.monto))])],{foot:[[c.neto<0?'La empresa le debe a la boletería':'A rendir',R(fmt(Math.abs(c.neto)))]]});
+    y=tablaPDF(doc,y,['Concepto',R('Importe')],[['Total vendido',R(fmt(c.vendido))],...(c.seg?[['Incluye seguros (no comisionables)',R(fmt(c.seg))]]:[]),...(c.devol?[['Anulados descontados',R('- '+fmt(c.devol))]]:[]),...(c.dir?[['Ya cobrado por la empresa (tarjeta, QR, link)',R('- '+fmt(c.dir))]]:[]),['Comisión de la boletería',R('- '+fmt(c.com))],...c.aj.map(a=>[((AJ[a.tipo]||{}).t||'Ajuste')+': '+a.motivo,R(((AJ[a.tipo]&&AJ[a.tipo].signo>0)?'+ ':'- ')+fmt(+a.monto))])],{foot:[[c.neto<0?'La empresa le debe a la boletería':'A rendir',R(fmt(Math.abs(c.neto)))]]});
   });
   if(emps.length>1){y=subt(doc,y,'Resumen de todas las empresas');tablaPDF(doc,y,['Empresa',R('A rendir')],emps.map(e=>[e.nombre,R(fmt(calcRend(pendientesDe(e.id,hasta,desde),e.id).neto))]),{foot:[['Total',R(fmt(tot))]]})}
   guardarPDF(doc,`control-rendicion-${eid?slug(emps[0].nombre):'todas'}-${hasta}.pdf`);
@@ -1303,7 +1323,7 @@ function pdfRendicion(id){
   const ds=items.filter(i=>i.dev);
   if(ds.length){y=subt(doc,y,'Anulados ya rendidos que se descuentan');y=tablaPDF(doc,y,['Fecha','Boleto','Destino',R('Importe')],ds.map(i=>[dmy(i.fecha),i.boleto,i.destino||'-',R('- '+fmt(i.importe))]))}
   y=subt(doc,y,'Totales');
-  y=tablaPDF(doc,y,['Concepto',R('Importe')],[['Total vendido ('+r.n+' boletos)',R(fmt(r.vendido??r.total))],...(r.devol?[['Anulados descontados',R('- '+fmt(r.devol))]]:[]),...(r.dir?[['Ya cobrado por la empresa (tarjeta, QR, link)',R('- '+fmt(r.dir))]]:[]),['Comisión de la boletería',R('- '+fmt(r.comision))],...(r.ajustes||[]).map(a=>[((AJ[a.tipo]||{}).t||'Ajuste')+': '+a.motivo,R(((AJ[a.tipo]&&AJ[a.tipo].signo>0)?'+ ':'- ')+fmt(a.monto))])],{foot:[[r.neto<0?'La empresa le pagó a la boletería':'Importe rendido',R(fmt(Math.abs(r.neto)))]]});
+  y=tablaPDF(doc,y,['Concepto',R('Importe')],[['Total vendido ('+r.n+' boletos)',R(fmt(r.vendido??r.total))],...(r.seg?[['Incluye seguros (no comisionables)',R(fmt(r.seg))]]:[]),...(r.devol?[['Anulados descontados',R('- '+fmt(r.devol))]]:[]),...(r.dir?[['Ya cobrado por la empresa (tarjeta, QR, link)',R('- '+fmt(r.dir))]]:[]),['Comisión de la boletería',R('- '+fmt(r.comision))],...(r.ajustes||[]).map(a=>[((AJ[a.tipo]||{}).t||'Ajuste')+': '+a.motivo,R(((AJ[a.tipo]&&AJ[a.tipo].signo>0)?'+ ':'- ')+fmt(a.monto))])],{foot:[[r.neto<0?'La empresa le pagó a la boletería':'Importe rendido',R(fmt(Math.abs(r.neto)))]]});
   firmas(doc,y,'Entregó','Recibí conforme ('+r.empresa+')');
   guardarPDF(doc,`rendicion-${slug(r.empresa)}-${ymd(new Date(r.ts))}.pdf`);
 }
@@ -1433,7 +1453,7 @@ async function cargarPlan(){
   if(!filas.length)return;
   const b=$('#p-cargar');b.disabled=true;$('#p-msg').textContent='Guardando…';
   const [y,mo,d]=plan.fecha.split('-').map(Number), base=new Date(y,mo-1,d,12,0,0).getTime(), ahora=Date.now();
-  const docs=filas.map((f,i)=>{const e=byId(cfg.empresas,f.empresaId),m=f.tipo?SINCARGO:byId(cfg.medios,f.medioId),imp=f.tipo?0:r2(+f.importe);return {fecha:plan.fecha,ts:base+i*60000,empresaId:e.id,empresa:e.nombre,boleto:limpiarBol(e.id,f.boleto),serie:serAct(e.id)||serIni(e.id),destino:f.destino,viaje:f.viaje,importe:imp,medioId:m.id,medio:m.nombre,tipo:f.tipo||'',canal:f.canal||'',vendedoraId:vend.id,vendedora:vend.nombre,comisionPct:Number(e.comision),comision:r2(imp*e.comision/100),anulada:!!f.anulado,motivoAnulacion:f.anulado?'Anulado en planilla'+(f.obs?' · '+f.obs:''):'',rendida:false,devolucionPend:false,rendicionId:null,origen:'planilla',historial:[{ts:ahora,quien:quien(),motivo:'Cargada desde planilla',detalle:`Fila ${f.fila}`,nota:''}]}});
+  const docs=filas.map((f,i)=>{const e=byId(cfg.empresas,f.empresaId),m=f.tipo?SINCARGO:byId(cfg.medios,f.medioId),imp=f.tipo?0:r2(+f.importe);return {fecha:plan.fecha,ts:base+i*60000,empresaId:e.id,empresa:e.nombre,boleto:limpiarBol(e.id,f.boleto),serie:serAct(e.id)||serIni(e.id),destino:f.destino,viaje:f.viaje,importe:imp,medioId:m.id,medio:m.nombre,tipo:f.tipo||'',canal:f.canal||'',vendedoraId:vend.id,vendedora:vend.nombre,comisionPct:Number(e.comision),seguro:(f.tipo?0:segAplica(e,limpiarBol(e.id,f.boleto),plan.fecha)),comision:comCalc(e,imp,f.tipo?0:segAplica(e,limpiarBol(e.id,f.boleto),plan.fecha)),anulada:!!f.anulado,motivoAnulacion:f.anulado?'Anulado en planilla'+(f.obs?' · '+f.obs:''):'',rendida:false,devolucionPend:false,rendicionId:null,origen:'planilla',historial:[{ts:ahora,quien:quien(),motivo:'Cargada desde planilla',detalle:`Fila ${f.fila}`,nota:''}]}});
   let hechas=0;
   try{for(let i=0;i<docs.length;i+=10){await Promise.all(docs.slice(i,i+10).map(x=>db.collection('ventas').add(x)));hechas=Math.min(docs.length,i+10)}
     toast(`Se cargaron ${docs.length} ventas de ${vend.nombre}`);plan=null;$('#p-rev').hidden=true;$('#p-foto').value='';$('#p-estado').textContent=`Listo: ${docs.length} ventas cargadas en la caja del ${dmy(docs[0].fecha)}.`;
@@ -1771,8 +1791,8 @@ function saveCfg(){const body=JSON.parse(JSON.stringify(cfg));chain=chain.then((
 
 /* ---------- eventos ---------- */
 $('#v-vend').onchange=()=>{LS.set('vendedora',$('#v-vend').value);render()};
-$('#v-emp').onchange=$('#v-imp').oninput=renderVender;
-$('#v-tipo').onchange=()=>{const t=$('#v-tipo').value,sc=t==='cud'||t==='canje'||t==='anulado';$('#v-imp').disabled=$('#v-medio').disabled=sc;if(sc)$('#v-imp').value='';$('#v-imp').required=$('#v-medio').required=!sc;$('#v-ref-w').hidden=t!=='devolucion'&&t!=='anulado';$('#v-ref').previousElementSibling.textContent=t==='anulado'?'Motivo (opcional)':'Boleto original (opcional)';$('#v-ref').placeholder=t==='anulado'?'Ej. cambio de fecha, reemplazado por el 1520':'El que se devuelve';$('#v-imp-l').textContent=t==='devolucion'?'Monto devuelto ($)':'Importe ($)';$('#v-medio').previousElementSibling.textContent=t==='devolucion'?'Se devolvió por':'Medio de pago';renderVender()};
+$('#v-emp').onchange=()=>{if($('#v-tipo').value==='seguro'){const e=byId(cfg.empresas,$('#v-emp').value);if(segEmp(e))$('#v-imp').value=segEmp(e)}renderVender()};$('#v-imp').oninput=renderVender;
+$('#v-tipo').onchange=()=>{const t=$('#v-tipo').value,sc=t==='cud'||t==='canje'||t==='anulado';$('#v-imp').disabled=$('#v-medio').disabled=sc;if(sc)$('#v-imp').value='';$('#v-imp').required=$('#v-medio').required=!sc;$('#v-ref-w').hidden=t!=='devolucion'&&t!=='anulado';$('#v-ref').previousElementSibling.textContent=t==='anulado'?'Motivo (opcional)':'Boleto original (opcional)';$('#v-ref').placeholder=t==='anulado'?'Ej. cambio de fecha, reemplazado por el 1520':'El que se devuelve';$('#v-imp-l').textContent=t==='devolucion'?'Monto devuelto ($)':t==='seguro'?'Seguro cobrado ($)':'Importe ($)';if(t==='seguro'){const e=byId(cfg.empresas,$('#v-emp').value);if(segEmp(e))$('#v-imp').value=segEmp(e)}$('#v-medio').previousElementSibling.textContent=t==='devolucion'?'Se devolvió por':'Medio de pago';renderVender()};
 let tardeOn=false;
 function ayer(){const d=new Date();d.setDate(d.getDate()-1);return ymd(d)}
 function pintarTarde(){
@@ -1809,7 +1829,8 @@ $('#f-venta').onsubmit=async ev=>{
   if(!canal&&!esAnu){toast('Elegí el canal: WhatsApp o Presencial');$('#v-canal').focus();return}
   {const er=validarBol(emp.id,boleto);if(er){$('#v-hint').innerHTML=`<span class="mal">${esc(er)}</span>`;toast('Revisá el número de boleto');$('#v-bol').focus();return}}
   const serV=serAct(emp.id)||serIni(emp.id);
-  const dup=ventas().find(v=>v.empresaId===emp.id&&serieDe(v)===serV&&String(v.boleto)===boleto&&!v.anulada&&(esDev||v.tipo!=='devolucion'));
+  if(tipo==='seguro'&&!segEmp(emp)){toast(`${emp.nombre} no tiene seguro cargado en Configuración`);return}
+  const dup=tipo==='seguro'?null:ventas().find(v=>v.empresaId===emp.id&&serieDe(v)===serV&&String(v.boleto)===boleto&&!v.anulada&&v.tipo!=='seguro'&&(esDev||v.tipo!=='devolucion'));
   const refB=esDev?limpiarBol(emp.id,$('#v-ref').value.trim()):'', orig=refB?ventas().find(v=>v.empresaId===emp.id&&numBol(v.boleto)===numBol(refB)&&v.tipo!=='devolucion'&&!v.anulada):null;
   if(orig&&orig.devuelto>0){toast(`El boleto ${refB} ya tiene una devolución cargada`);return}
   if(orig&&-importe>orig.importe){toast('Lo devuelto no puede ser más que lo que pagó');return}
@@ -1832,7 +1853,8 @@ $('#f-venta').onsubmit=async ev=>{
       await db.collection('ventas').add({fecha,ts:Date.now(),empresaId:emp.id,empresa:emp.nombre,boleto,serie:serV,destino:$('#v-dest').value.trim(),viaje:$('#v-viaje').value,importe:0,medioId:SINCARGO.id,medio:SINCARGO.nombre,tipo:'',canal:canal||'',vendedoraId:vend.id,vendedora:vend.nombre,comisionPct:Number(emp.comision),comision:0,anulada:true,anuladaTs:Date.now(),motivoAnulacion:mot,rendida:false,devolucionPend:false,rendicionId:null,...extra,historial:[...(extra.historial||[]),{ts:Date.now(),quien:vend.nombre,motivo:'Cargado como anulado',detalle:mot,nota:''}]});
       $('#v-bol').value='';$('#v-dest').value='';$('#v-ref').value='';$('#v-bol').focus();toast(`Boleto ${boleto} cargado como anulado`);avisoHueco(emp.id,boleto);return}
     const devX=esDev?{refBoleto:refB||'',refId:orig?orig.id:null,refFecha:orig?orig.fecha:'',nota:`Devolución${refB?' del boleto '+refB:''}${orig?'. Retención '+fmt(r2(orig.importe+importe)):''}`}:{};
-    const ref=await db.collection('ventas').add({fecha,ts:Date.now(),empresaId:emp.id,empresa:emp.nombre,boleto,serie:serV,destino:$('#v-dest').value.trim()||(orig?orig.destino||'':''),viaje:$('#v-viaje').value,importe,medioId:mp.id,medio:mp.nombre,tipo:tipo||'',canal,vendedoraId:vend.id,vendedora:vend.nombre,comisionPct:Number(emp.comision),comision:r2(importe*emp.comision/100),anulada:false,rendida:false,devolucionPend:false,rendicionId:null,...extra,...devX});
+    const segV=tipo==='seguro'?importe:(!tipo?segAplica(emp,boleto,fecha):0);
+    const ref=await db.collection('ventas').add({fecha,ts:Date.now(),empresaId:emp.id,empresa:emp.nombre,boleto,serie:serV,destino:$('#v-dest').value.trim()||(orig?orig.destino||'':''),viaje:$('#v-viaje').value,importe,medioId:mp.id,medio:mp.nombre,tipo:tipo||'',canal,vendedoraId:vend.id,vendedora:vend.nombre,comisionPct:Number(emp.comision),seguro:segV,comision:comCalc(emp,importe,segV),anulada:false,rendida:false,devolucionPend:false,rendicionId:null,...extra,...devX});
     if(orig){const ret=r2(orig.importe+importe);await db.doc('ventas/'+orig.id).update({devuelto:-importe,retencion:ret,devolucionId:ref.id,historial:[...(orig.historial||[]),{ts:Date.now(),quien:vend.nombre,motivo:'Devolución al pasajero',detalle:`Boleto de devolución ${boleto}: se devolvieron ${fmt(-importe)} por ${mp.nombre}. Retención para la empresa: ${fmt(ret)}`,nota:''}]})}
     $('#v-bol').value='';$('#v-dest').value='';$('#v-imp').value='';$('#v-viaje').value='';$('#v-ref').value='';$('#v-bol').focus();
     toast((esDev?`Devolución registrada · ${fmt(importe)}${orig?' · retención '+fmt(r2(orig.importe+importe)):refB?' · no encontré el boleto '+refB+' en la app':''}`:tipo?`${TIPOS[tipo]} registrado`:`Venta registrada · ${fmt(importe)}`)+(fecha!==hoy()?` · con fecha ${dmy(fecha)}`:''));
@@ -1863,6 +1885,8 @@ document.addEventListener('change',ev=>{
   if(campo==='comision'||campo==='pct'){val=parseFloat(val);if(!(val>=0&&val<=100)){toast('El porcentaje tiene que ir de 0 a 100');render();return}}
   if(campo==='valorHora'||campo==='valorFinde'){val=parseFloat(val)||0;if(val<0){render();return}}
   if(campo==='nombre'&&!val){render();return}
+  if(campo==='seguro'){val=parseFloat(val)||0;if(val<0){render();return}}
+  if(campo==='seguroDesde'){val=val.replace(/\D/g,'')}
   if(campo==='digitos'){val=val.replace(/\s/g,'');if(val&&!/^\d+(-\d+)?$/.test(val)){toast('Poné un número (ej. 4) o un rango (ej. 3-4)');render();return}}
   if(campo==='serie'){val=val.replace(/[^\d-]/g,'');const e0=byId(cfg.empresas,id);if(e0&&!e0.serieInicial&&(e0.serie||val)){cfg.empresas=cfg.empresas.map(x=>x.id===id?{...x,serieInicial:String(e0.serie||val)}:x)}}
   const antes=campo==='serie'?serAct(id):null;
@@ -1874,6 +1898,7 @@ document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;
   const {act,id,tipo}=b.dataset;
   if(act==='ir-config')return showTab('config');
+  if(act==='seg-aplicar')return aplicarSeguro(id);
   if(act==='ig'){confirmKey=`ig:${id}:${tipo}:${b.dataset.ser||''}`;return renderHuecos()}
   if(act==='ig-si'){confirmKey=null;if(!puede())return renderHuecos();cfg.numIgnorados=[...(cfg.numIgnorados||[]),{e:id,n:+tipo,s:b.dataset.ser||'',ts:Date.now(),quien:quien()}];saveCfg();toast(`Boleto ${tipo} marcado como que no corresponde`);return}
   if(act==='e-dev'){confirmKey='e-dev';return renderEditorBotones()}
@@ -1935,7 +1960,7 @@ document.addEventListener('click',async ev=>{
     b.disabled=true;
     const it=(v,dev)=>({fecha:v.fecha,medio:v.medio||'',boleto:v.boleto,destino:(v.tipo==='devolucion'?'Devolución · ':'')+(v.destino||''),vendedora:v.vendedora,importe:v.importe,comision:v.comision,directo:esDirecta(v),dev});
     try{
-      const ref=await db.collection('rendiciones').add({empresaId:e.id,empresa:e.nombre,comisionPct:Number(e.comision),desde,hasta,cuentaId:cta||null,ts:Date.now(),quien:quien(),n:c.n,vendido:c.vendido,devol:c.devol,total:c.total,comision:c.com,dir:c.dir,neto:c.neto,tAj:c.tAj,ajustes:c.aj.map(a=>({tipo:a.tipo,monto:+a.monto,motivo:a.motivo,fecha:a.fecha})),ajusteIds:c.aj.map(a=>a.id),ventaIds:p.vs.map(v=>v.id),devIds:p.ds.map(v=>v.id),items:[...p.vs.map(v=>it(v,false)),...p.ds.map(v=>it(v,true))]});
+      const ref=await db.collection('rendiciones').add({empresaId:e.id,empresa:e.nombre,comisionPct:Number(e.comision),desde,hasta,cuentaId:cta||null,ts:Date.now(),quien:quien(),n:c.n,vendido:c.vendido,devol:c.devol,total:c.total,comision:c.com,seg:c.seg,dir:c.dir,neto:c.neto,tAj:c.tAj,ajustes:c.aj.map(a=>({tipo:a.tipo,monto:+a.monto,motivo:a.motivo,fecha:a.fecha})),ajusteIds:c.aj.map(a=>a.id),ventaIds:p.vs.map(v=>v.id),devIds:p.ds.map(v=>v.id),items:[...p.vs.map(v=>it(v,false)),...p.ds.map(v=>it(v,true))]});
       const tareas=[...p.vs.map(v=>()=>db.doc('ventas/'+v.id).update({rendida:true,rendicionId:ref.id})),...p.ds.map(v=>()=>db.doc('ventas/'+v.id).update({devolucionPend:false,devolucionRendicionId:ref.id})),...c.aj.map(a=>()=>db.doc('ajustes/'+a.id).update({rendicionId:ref.id}))];
       for(let i=0;i<tareas.length;i+=10)await Promise.all(tareas.slice(i,i+10).map(f=>f()));
       if(cta&&c.neto)await db.collection('movimientos').add({tipo:c.neto<0?'ingreso':'pago_empresa',cuentaId:cta,monto:Math.abs(c.neto),concepto:`Rendición a ${e.nombre} · ventas ${perTxt(desde,hasta)}`,fecha:hoy(),ts:Date.now(),quien:quien(),ref:'rendiciones/'+ref.id});
@@ -1944,6 +1969,24 @@ document.addEventListener('click',async ev=>{
     render();
   }
 });
+
+/* ---------- seguro: aplicar a boletos ya cargados ---------- */
+async function aplicarSeguro(eid){
+  if(!puede())return;const e=byId(cfg.empresas,eid),m=segEmp(e);if(!m){toast('Primero cargá el monto del seguro');return}
+  if(!(parseInt(e.seguroDesde,10)>0)&&!e.seguroFecha){toast('Cargá desde qué boleto o desde qué fecha rige el seguro');return}
+  let vs=[];try{const q=await db.collection('ventas').where('empresaId','==',eid).get();vs=q.docs.map(x=>({id:x.id,...x.data()}))}catch(err){toast('No se pudieron leer las ventas');return}
+  vs=vs.filter(v=>v.seguro==null&&!v.tipo&&!v.anulada&&(+v.importe||0)>0&&serieDe(v)===(serAct(eid)||serIni(eid))&&segAplica(e,v.boleto,v.fecha)>0);
+  if(!vs.length){toast('No hay boletos para actualizar: ya están todos al día');return}
+  const rend=vs.filter(v=>v.rendida);
+  if(!confirm(`Se va a descontar el seguro de ${fmt(m)} de la comisión de ${vs.length} boletos de ${e.nombre}${rend.length?` (${rend.length} ya rendidos: la diferencia se suma en la próxima rendición)`:''}. ¿Seguimos?`))return;
+  let dif=0;
+  try{for(let i=0;i<vs.length;i+=10){await Promise.all(vs.slice(i,i+10).map(v=>{const sg=segAplica(e,v.boleto,v.fecha),nc=r2(Math.max(0,v.importe-sg)*(+v.comisionPct||0)/100);if(v.rendida)dif+=(+v.comision||0)-nc;
+      return db.doc('ventas/'+v.id).update({seguro:sg,comision:nc,historial:[...(v.historial||[]),{ts:Date.now(),quien:quien(),motivo:'Seguro no comisionable',detalle:`Comisión ${fmt(v.comision)} → ${fmt(nc)} (seguro ${fmt(sg)})`,nota:''}]})}))}
+    dif=r2(dif);
+    if(dif>0)await db.collection('ajustes').add({empresaId:e.id,empresa:e.nombre,tipo:'suma',monto:dif,motivo:`Comisión cobrada de más sobre el seguro en ${rend.length} boletos ya rendidos`,fecha:hoy(),ts:Date.now(),quien:quien(),rendicionId:null});
+    cacheQ.clear();cargarPend();toast(`Listo: ${vs.length} boletos actualizados${dif>0?` · ${fmt(dif)} se suman en la próxima rendición`:''}`)}
+  catch(err){fallo(err,'Se cortó a mitad de camino. Tocá de nuevo: sigue con los que faltan.')}
+}
 
 /* ---------- control contra la liquidación de la empresa (FICS / Sisorg) ---------- */
 let LQ=null;
@@ -2087,13 +2130,13 @@ async function lqCargar(key){
   if(!vend||!med){toast('Elegí vendedora y medio de pago');return}
   const er=validarBol(emp.id,r.b);if(er){toast(er);return}
   const [y,mo,d]=r.fecha.split('-').map(Number),[hh,mi]=r.hora.split(':').map(Number);
-  try{await db.collection('ventas').add({fecha:r.fecha,ts:new Date(y,mo-1,d,hh,mi).getTime(),empresaId:emp.id,empresa:emp.nombre,boleto:r.b,serie:serAct(emp.id)||serIni(emp.id),destino:r.od||'',viaje:r.viaje||'',importe:r.importe,medioId:med.id,medio:med.nombre,tipo:'',canal:'',vendedoraId:vend.id,vendedora:vend.nombre,comisionPct:Number(emp.comision),comision:r2(r.importe*emp.comision/100),anulada:false,rendida:false,devolucionPend:false,rendicionId:null,origen:'liquidacion',cargaTarde:true,motivoTarde:'Cargada desde la liquidación de la empresa',historial:[{ts:Date.now(),quien:quien(),motivo:'Cargada desde la liquidación',detalle:`Liquidación ${LQ.P.nro||''} de ${emp.nombre}`,nota:''}]});
+  try{await db.collection('ventas').add({fecha:r.fecha,ts:new Date(y,mo-1,d,hh,mi).getTime(),empresaId:emp.id,empresa:emp.nombre,boleto:r.b,serie:serAct(emp.id)||serIni(emp.id),destino:r.od||'',viaje:r.viaje||'',importe:r.importe,medioId:med.id,medio:med.nombre,tipo:'',canal:'',vendedoraId:vend.id,vendedora:vend.nombre,comisionPct:Number(emp.comision),seguro:segAplica(emp,r.b,r.fecha),comision:comCalc(emp,r.importe,segAplica(emp,r.b,r.fecha)),anulada:false,rendida:false,devolucionPend:false,rendicionId:null,origen:'liquidacion',cargaTarde:true,motivoTarde:'Cargada desde la liquidación de la empresa',historial:[{ts:Date.now(),quien:quien(),motivo:'Cargada desde la liquidación',detalle:`Liquidación ${LQ.P.nro||''} de ${emp.nombre}`,nota:''}]});
     lqDec(key,'cargado');toast(`Boleto ${r.b} cargado`)}catch(e){fallo(e,'No se pudo cargar.')}
 }
 async function lqImp(key){
   const it=LQ.items.find(i=>i.key===key);if(!it||!puede())return;const v=it.v,r=it.r;
   if(v.rendida){toast('Ese boleto ya se rindió: cargá la diferencia como ajuste en "Descuentos y ajustes"');return}
-  try{await db.doc('ventas/'+v.id).update({importe:r.importe,comision:r2(r.importe*(+v.comisionPct||0)/100),historial:[...(v.historial||[]),{ts:Date.now(),quien:quien(),motivo:'Error de carga',detalle:`Importe ${fmt(v.importe)} → ${fmt(r.importe)} (según liquidación ${LQ.P.nro||''} de la empresa)`,nota:''}]});
+  try{await db.doc('ventas/'+v.id).update({importe:r.importe,comision:r2(Math.max(0,r.importe-(+v.seguro||0))*(+v.comisionPct||0)/100),historial:[...(v.historial||[]),{ts:Date.now(),quien:quien(),motivo:'Error de carga',detalle:`Importe ${fmt(v.importe)} → ${fmt(r.importe)} (según liquidación ${LQ.P.nro||''} de la empresa)`,nota:''}]});
     lqDec(key,'corregido');toast('Importe corregido')}catch(e){fallo(e,'No se pudo guardar.')}
 }
 function lqDec(key,val){const k=(LQ.P.nro||'')+key;if(val)LQ.dec[k]=val;else delete LQ.dec[k];LS.set('lq-dec',JSON.stringify(LQ.dec));pintarLiq()}
