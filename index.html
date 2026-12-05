@@ -691,31 +691,73 @@ document.addEventListener('DOMContentLoaded',()=>{
   fbAuth.onAuthStateChanged(u=>entrar(u,msg,$l));
 });
 let fbArrancado=false;
+/* ===== Panel de plataforma (soporte): administra boleterías y usuarios SIN ver sus números.
+   Para ver los datos de una boletería, su dueña tiene que dar "acceso de soporte" (por 1 h, 4 h o 24 h). ===== */
+const accesoDe=async id=>{try{const s=await fs.doc('boleterias/'+id+'/acceso/soporte').get();return s.exists?s.data():null}catch(e){return null}};
+const accVigente=a=>!!(a&&+a.hasta>Date.now());
+const hhmm=t=>new Date(t).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 async function elegirBoleteria(msg,$l,forms){
   let guard='';try{guard=localStorage.getItem('bid')||''}catch(e){}
   let lista=[];
   try{lista=(await fs.collection('boleterias').get()).docs.map(d=>({id:d.id,...d.data()}))}
   catch(e){document.getElementById('login').hidden=false;forms(false);msg('No se pudo leer la lista de boleterías ('+((e&&e.code)||'error')+'). ¿Están publicadas las reglas de Firestore?',true);return null}
-  const g=lista.find(b=>b.id===guard);if(g)return g;
+  const accs={};await Promise.all(lista.map(async b=>{accs[b.id]=await accesoDe(b.id)}));
+  const g=lista.find(b=>b.id===guard);if(g&&accVigente(accs[g.id])){g.__acc=accs[g.id];return g}
+  try{localStorage.removeItem('bid')}catch(e){}
   return new Promise(res=>{
-    document.getElementById('login').hidden=false;forms(false);
-    $l('#l-sub').innerHTML='<b>Soporte:</b> elegí con qué boletería trabajar.';msg('');
+    const box=document.getElementById('login'),lb=box.querySelector('.lbox');box.hidden=false;forms(false);lb.style.maxWidth='720px';
+    $l('#l-sub').innerHTML='<b>Panel de soporte.</b> Desde acá administrás las boleterías y sus usuarios. Los números (ventas, cajas, rendiciones) solo se ven si la dueña te dio acceso de soporte.';msg('');
     let p=document.getElementById('l-bols');if(p)p.remove();
-    p=document.createElement('div');p.id='l-bols';p.style.cssText='display:flex;flex-direction:column;gap:8px;width:100%';
-    lista.sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||''));
-    p.innerHTML=lista.map(b=>`<button class="btn" type="button" data-bid="${esc(b.id)}">${esc(b.nombre||b.id)}${b.ciudad?' · '+esc(b.ciudad):''}${b.activa===false?' (pausada)':''}</button>`).join('')+
-      `<form id="l-nueva" autocomplete="off" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"><b>${lista.length?'O crear una boletería nueva':'Crear la primera boletería'}</b>
-        <input id="nb-nom" placeholder="Nombre (ej.: Boletería 24, 25 y 26)" required><input id="nb-ciu" placeholder="Ciudad (ej.: Paraná)">
-        <button class="btn primary" type="submit">Crear boletería</button></form>`;
+    p=document.createElement('div');p.id='l-bols';p.style.cssText='display:flex;flex-direction:column;gap:10px;width:100%';
     $l('#l-salir').before(p);
-    const listo=b=>{try{localStorage.setItem('bid',b.id)}catch(e){}p.remove();res(b)};
-    p.querySelectorAll('[data-bid]').forEach(x=>x.onclick=()=>listo(lista.find(b=>b.id===x.dataset.bid)));
-    p.querySelector('#l-nueva').onsubmit=async ev=>{ev.preventDefault();
-      const nombre=p.querySelector('#nb-nom').value.trim(),ciudad=p.querySelector('#nb-ciu').value.trim();if(!nombre)return;
-      const base=nombre.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'boleteria';
-      let id=base,i=2;while(lista.some(b=>b.id===id))id=base+'-'+(i++);
-      const b={nombre,ciudad,activa:true,funciones:{},creada:Date.now()};
-      try{await fs.doc('boleterias/'+id).set(b);listo({id,...b})}catch(e){msg('No se pudo crear ('+((e&&e.code)||'error')+').',true)}};
+    let abierta='';
+    const listo=b=>{try{localStorage.setItem('bid',b.id)}catch(e){}b.__acc=accs[b.id];p.remove();lb.style.maxWidth='';res(b)};
+    const pintar=async()=>{
+      lista.sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||''));
+      p.innerHTML=lista.map(b=>{const a=accs[b.id],ok=accVigente(a);
+        return `<div style="border:1px solid var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px">
+          <div><b>${esc(b.nombre||b.id)}</b>${b.ciudad?' · '+esc(b.ciudad):''} ${b.activa===false?'<span class="chip warn">pausada</span>':'<span class="chip">activa</span>'}</div>
+          <div class="hint">${ok?`Acceso de soporte <b>habilitado hasta ${hhmm(+a.hasta)}</b> (lo dio ${esc(a.quien||'la dueña')}).`:'Sin acceso de soporte: no podés ver sus números.'}</div>
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            ${ok?`<button class="btn small primary" type="button" data-pb="entrar" data-id="${esc(b.id)}">Entrar a los datos</button>`:''}
+            <button class="btn small" type="button" data-pb="usuarios" data-id="${esc(b.id)}">${abierta===b.id?'Cerrar usuarios':'Usuarios'}</button>
+            ${b.activa===false?`<button class="btn small" type="button" data-pb="activar" data-id="${esc(b.id)}">Reactivar servicio</button>`:`<button class="btn small" type="button" data-pb="pausar" data-id="${esc(b.id)}">Pausar servicio</button>`}
+          </div>
+          ${abierta===b.id?'<div id="pb-usr" class="hint">Cargando usuarios…</div>':''}
+        </div>`}).join('')+
+        `<form id="l-nueva" autocomplete="off" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"><b>${lista.length?'Crear una boletería nueva':'Crear la primera boletería'}</b>
+          <input id="nb-nom" placeholder="Nombre (ej.: Boletería 24, 25 y 26)" required><input id="nb-ciu" placeholder="Ciudad (ej.: Paraná)">
+          <input id="nb-mail" type="email" placeholder="Correo de la dueña (opcional)"><input id="nb-dn" placeholder="Nombre de la dueña (opcional)">
+          <button class="btn primary" type="submit">Crear boletería</button></form>`;
+      p.querySelectorAll('[data-pb]').forEach(x=>x.onclick=async()=>{const b=lista.find(y=>y.id===x.dataset.id),k=x.dataset.pb;
+        if(k==='entrar'){const a=await accesoDe(b.id);accs[b.id]=a;if(!accVigente(a)){msg('Ese acceso ya venció o la dueña lo quitó.',true);return pintar()}return listo(b)}
+        if(k==='usuarios'){abierta=abierta===b.id?'':b.id;await pintar();if(abierta)usuariosPB(b);return}
+        if(k==='pausar'&&!confirm(`¿Pausar el servicio de ${b.nombre}? Nadie de esa boletería va a poder entrar hasta que lo reactives.`))return;
+        try{await fs.doc('boleterias/'+b.id).update({activa:k!=='pausar'});b.activa=k!=='pausar';msg(k==='pausar'?'Servicio pausado.':'Servicio reactivado.');pintar()}catch(e){msg('No se pudo guardar ('+((e&&e.code)||'error')+').',true)}});
+      p.querySelector('#l-nueva').onsubmit=async ev=>{ev.preventDefault();
+        const nombre=p.querySelector('#nb-nom').value.trim(),ciudad=p.querySelector('#nb-ciu').value.trim(),dm=p.querySelector('#nb-mail').value.trim().toLowerCase(),dn=p.querySelector('#nb-dn').value.trim();if(!nombre)return;
+        const base=nombre.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'boleteria';
+        let id=base,i=2;while(lista.some(b=>b.id===id))id=base+'-'+(i++);
+        const b={nombre,ciudad,activa:true,funciones:{},creada:Date.now()};
+        try{await fs.doc('boleterias/'+id).set(b);
+          if(dm)await fs.doc('usuarios/'+dm).set({nombre:dn||dm,rol:'duena',vendedoraId:'',boleteriaId:id,activo:true,ts:Date.now(),quien:'Soporte'});
+          lista.push({id,...b});accs[id]=null;msg(`Boletería creada.${dm?' La dueña ya puede entrar con '+dm+' (la primera vez crea su contraseña).':''}`);pintar()}
+        catch(e){msg('No se pudo crear ('+((e&&e.code)||'error')+').',true)}};
+    };
+    const usuariosPB=async b=>{const el=document.getElementById('pb-usr');if(!el)return;let us=[];
+      try{us=(await fs.collection('usuarios').where('boleteriaId','==',b.id).get()).docs.map(d=>({id:d.id,...d.data()}))}catch(e){el.textContent='No se pudieron leer los usuarios.';return}
+      const R={duena:'Dueña',empleada:'Vendedora'};
+      el.innerHTML=(us.length?us.map(u=>`<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0"><b>${esc(u.nombre||u.id)}</b> <span>${esc(u.id)}</span> · ${R[u.rol]||u.rol}${u.activo===false?' <span class="chip warn">sin acceso</span>':''}
+          <button class="btn small" type="button" data-pu="${u.activo===false?'on':'off'}" data-id="${esc(u.id)}">${u.activo===false?'Dar acceso':'Quitar acceso'}</button></div>`).join(''):'Todavía no tiene usuarios.')+
+        `<form id="pu-f" class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px" autocomplete="off"><input id="pu-m" type="email" placeholder="Correo" required style="flex:1;min-width:160px"><input id="pu-n" placeholder="Nombre" required style="flex:1;min-width:120px"><select id="pu-r"><option value="duena">Dueña</option><option value="empleada">Vendedora</option></select><button class="btn small primary" type="submit">Agregar</button></form>
+        <div style="margin-top:4px">Las dueñas también pueden agregar a sus vendedoras desde Configuración → Usuarios, y unir cada cuenta con su nombre en las ventas.</div>`;
+      el.querySelectorAll('[data-pu]').forEach(x=>x.onclick=async()=>{try{await fs.doc('usuarios/'+x.dataset.id).update({activo:x.dataset.pu==='on'});usuariosPB(b)}catch(e){msg('No se pudo guardar.',true)}});
+      el.querySelector('#pu-f').onsubmit=async ev=>{ev.preventDefault();const m=el.querySelector('#pu-m').value.trim().toLowerCase(),n=el.querySelector('#pu-n').value.trim();if(!m||!n)return;
+        if(SOPORTE.includes(m)){msg('Ese correo es de soporte.',true);return}
+        try{const ya=await fs.doc('usuarios/'+m).get();if(ya.exists&&ya.data().boleteriaId&&ya.data().boleteriaId!==b.id){msg('Ese correo ya está en otra boletería.',true);return}
+          await fs.doc('usuarios/'+m).set({nombre:n,rol:el.querySelector('#pu-r').value,vendedoraId:ya.exists?(ya.data().vendedoraId||''):'',boleteriaId:b.id,activo:true,ts:Date.now(),quien:'Soporte'});msg(`${n} ya puede entrar con ${m}.`);usuariosPB(b)}
+        catch(e){msg('No se pudo guardar ('+((e&&e.code)||'error')+').',true)}}};
+    pintar();
   })}
 async function entrar(u,msg,$l){
   const box=document.getElementById('login');
@@ -750,6 +792,7 @@ async function entrar(u,msg,$l){
     if(!bol){box.hidden=false;forms(false);$l('#l-sub').innerHTML=`Entraste como <b>${email}</b>, pero tu cuenta no está asociada a ninguna boletería.`;msg('Pedile a soporte que revise tu usuario.');return}
     if(bol.activa===false){box.hidden=false;forms(false);$l('#l-sub').innerHTML=`El servicio de <b>${esc(bol.nombre||'tu boletería')}</b> está pausado.`;msg('Comunicate con soporte para volver a activarlo.');return}}
   BID=bol.id;window.__bid=BID;window.__bol=bol;aplicarMarca();
+  if(rol==='soporte')window.__accSop=bol.__acc||null;
   window.__usr={email,rol,nombre:(perfil&&perfil.nombre)||u.displayName||email,vendedoraId:(perfil&&perfil.vendedoraId)||''};
   box.hidden=true;$l('#l-pass').value='';
   let rec=false;try{rec=localStorage.getItem('recordar')==='1'}catch(e){}
@@ -2253,12 +2296,13 @@ const ROLES={duena:'Dueña',empleada:'Vendedora',soporte:'Soporte'};
 function fbCabecera(){
   const u=USR();if(!u)return;let c=document.getElementById('usrchip');
   if(!c){c=document.createElement('span');c.id='usrchip';c.className='usrchip';$('#estado').after(c)}
-  c.innerHTML=`<span>${esc(u.nombre)}</span>${u.rol==='soporte'?'<button type="button" id="usr-bol">Cambiar boletería</button>':''}<button type="button" id="usr-salir">Salir</button>`;
+  const sa=u.rol==='soporte'&&accDoc&&accVigente(accDoc);
+  c.innerHTML=`<span>${esc(u.nombre)}</span>${sa?`<span class="hint" style="color:inherit;opacity:.85">acceso hasta ${hhmm(+accDoc.hasta)}</span><button type="button" data-act="acc-quitar">Terminé, cerrar el acceso</button>`:''}${u.rol==='soporte'?'<button type="button" id="usr-bol">Panel de soporte</button>':''}<button type="button" id="usr-salir">Salir</button>`;
   $('#usr-salir').onclick=()=>fbAuth.signOut();
   const cb=$('#usr-bol');if(cb)cb.onclick=()=>{try{localStorage.removeItem('bid')}catch(e){}location.reload()};
 }
 function fbSubUsuarios(){
-  if(fbUnsubU||rol()!=='soporte')return;
+  if(fbUnsubU||!(rol()==='soporte'||rol()==='duena'))return;
   fbUnsubU=db.collection('usuarios').where('boleteriaId','==',window.__bid).onSnapshot(s=>{fbUsuarios=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(a.rol||'').localeCompare(b.rol||'')||(a.nombre||'').localeCompare(b.nombre||''));if(tab==='config')renderConfig()},()=>{});
 }
 const _renderConfig=renderConfig;
@@ -2268,7 +2312,8 @@ renderConfig=function(){
   $('#k-resp-panel').hidden=!(r==='soporte'||r==='duena');
   // Paneles delicados: las dueñas ven todo menos usuarios
   let up=document.getElementById('k-usr-panel');
-  if(r!=='soporte'){if(up)up.hidden=true;$('#k-resp-extra').innerHTML='';return}
+  panelAccesoSoporte();
+  if(r!=='soporte'&&r!=='duena'){if(up)up.hidden=true;$('#k-resp-extra').innerHTML='';return}
   fbSubUsuarios();
   if(!up){up=document.createElement('div');up.className='panel tal-panel';up.id='k-usr-panel';$('#k-resp-panel').before(up)}
   up.hidden=false;
@@ -2278,9 +2323,9 @@ renderConfig=function(){
   const lista=fbUsuarios.map(x=>`<div class="talrow"><div style="min-width:0;flex:1"><b>${esc(x.nombre||x.id)}</b> <span class="hint">${esc(x.id)}</span>${x.activo===false?' <span class="chip warn">sin acceso</span>':''}
       <div class="row" style="gap:6px;margin-top:6px"><select data-usr="${esc(x.id)}:rol" aria-label="Rol">${ropt(x.rol)}</select><select data-usr="${esc(x.id)}:vendedoraId" aria-label="Vendedora">${opt(x.vendedoraId)}</select></div></div>
       <span class="row" style="gap:4px">${x.activo===false?`<button class="btn small" data-act="usr-on" data-id="${esc(x.id)}">Dar acceso</button>`:`<button class="btn small" data-act="usr-off" data-id="${esc(x.id)}">Quitar acceso</button>`}</span></div>`).join('');
-  up.innerHTML=`<h2>Usuarios <span class="chip">solo soporte</span></h2>
-    <div class="hint"><b>Dueña:</b> ve y maneja todo menos esta lista. <b>Vendedora:</b> solo carga ventas y ve su caja del día. El segundo casillero une la cuenta con el nombre que aparece en las ventas. Para dejar entrar a alguien: agregá acá su correo (Gmail, o el que use con contraseña).</div>
-    <div class="hint">Usuarios de <b>${esc(BOLN())}</b>. Soporte (fijo, ve todas las boleterías): <b>${esc(SOPORTE.join(', '))}</b>.</div>
+  up.innerHTML=`<h2>Usuarios</h2>
+    <div class="hint"><b>Dueña:</b> ve y maneja todo, incluida esta lista. <b>Vendedora:</b> solo carga ventas y ve su caja del día. El segundo casillero une la cuenta con el nombre que aparece en las ventas. Para dejar entrar a alguien: agregá acá su correo (Gmail, o el que use con contraseña).</div>
+    <div class="hint">Usuarios de <b>${esc(BOLN())}</b>. Soporte de Mi Boletería: no ve los números de la boletería salvo que una dueña le dé acceso (más abajo, "Acceso de soporte").</div>
     <div class="list">${lista||'<div class="empty">Todavía no agregaste usuarios.</div>'}</div>
     <form id="f-usr" class="item tal" autocomplete="off">
       <input id="nu-mail" type="email" placeholder="Correo" required aria-label="Correo">
@@ -2293,7 +2338,7 @@ renderConfig=function(){
     if(SOPORTE.includes(m)){toast('Ese correo ya es soporte');return}
     try{const ya=await db.doc('usuarios/'+m).get();if(ya.exists&&ya.data().boleteriaId&&ya.data().boleteriaId!==window.__bid){toast('Ese correo ya está en otra boletería');return}}catch(e){}
     try{await db.doc('usuarios/'+m).set({nombre:n,rol:$('#nu-rol').value,vendedoraId:$('#nu-vend').value,boleteriaId:window.__bid,activo:true,ts:Date.now(),quien:quien()});toast(`${n} ya puede entrar con ${m}`);$('#nu-mail').value='';$('#nu-nom').value=''}catch(e){toast('No se pudo guardar')}};
-  $('#k-resp-extra').innerHTML=`<div style="margin-top:14px"><h3>Importar respaldo <span class="chip">solo soporte</span></h3><div class="hint">Carga en esta app un archivo de respaldo (por ejemplo, el que se descargó de la app anterior). Los registros con el mismo código se reemplazan; no se borra nada.</div>
+  $('#k-resp-extra').innerHTML=`<div style="margin-top:14px"><h3>Importar respaldo</h3><div class="hint">Carga en esta app un archivo de respaldo (por ejemplo, el que se descargó de la app anterior). Los registros con el mismo código se reemplazan; no se borra nada.</div>
     <div class="row"><input type="file" id="imp-file" accept=".json,application/json"><button class="btn" data-act="imp-go">Importar</button><span class="hint" id="imp-msg">${impMsg}</span></div></div>`;
 };
 document.addEventListener('change',async ev=>{const k=ev.target.dataset&&ev.target.dataset.usr;if(!k)return;const i=k.lastIndexOf(':'),id=k.slice(0,i),campo=k.slice(i+1);
@@ -2309,7 +2354,7 @@ function fbPanelBoleteria(){
   let bp=document.getElementById('k-bol-panel');
   if(!bp){bp=document.createElement('div');bp.className='panel tal-panel';bp.id='k-bol-panel';document.getElementById('k-usr-panel').before(bp)}
   const b=window.__bol||{};
-  bp.innerHTML=`<h2>Boletería <span class="chip">solo soporte</span></h2>
+  bp.innerHTML=`<h2>Boletería</h2>
     <div class="hint">Lo que cargues acá es solo de <b>${esc(BOLN())}</b>. Las demás boleterías no lo ven.</div>
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:8px">
       <input id="bo-nom" value="${esc(b.nombre||'')}" placeholder="Nombre" aria-label="Nombre de la boletería">
@@ -2323,14 +2368,15 @@ function fbPanelBoleteria(){
     <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${Object.entries(PALETAS).map(([k,p])=>{const sel=((b.paleta||'verde')===k);
       return `<button type="button" class="btn small" data-act="bo-color" data-id="${k}" aria-pressed="${sel}" style="display:inline-flex;align-items:center;gap:8px;${sel?'outline:2px solid var(--ink);outline-offset:1px;font-weight:700':''}"><span style="width:18px;height:18px;border-radius:5px;background:${p.l.board};box-shadow:inset 0 0 0 2px ${p.l.bm}"></span>${p.n}${sel?' ✓':''}</button>`}).join('')}</div>
     <div class="row" style="gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
-      ${b.activa===false?'<span class="chip warn">servicio pausado</span><button class="btn small" data-act="bo-activar">Reactivar</button>':'<span class="chip">servicio activo</span><button class="btn small" data-act="bo-pausar">Pausar servicio</button>'}
-      <span class="hint">Con el servicio pausado, nadie de esta boletería puede entrar (soporte sí).</span></div>
+      ${rol()!=='soporte'?'':b.activa===false?'<span class="chip warn">servicio pausado</span><button class="btn small" data-act="bo-activar">Reactivar</button>':'<span class="chip">servicio activo</span><button class="btn small" data-act="bo-pausar">Pausar servicio</button>'}
+      ${rol()==='soporte'?'<span class="hint">Con el servicio pausado, nadie de esta boletería puede entrar.</span>':''}</div>
     <h3 style="margin-top:14px">Funciones opcionales</h3>
     ${FUNCIONES.length?FUNCIONES.map(f=>`<label class="row" style="gap:8px;align-items:center"><input type="checkbox" data-func="${esc(f.k)}" style="width:auto"${funcion(f.k)?' checked':''}> <b>${esc(f.n)}</b> <span class="hint">${esc(f.d||'')}</span></label>`).join(''):'<div class="hint">Todavía no hay funciones opcionales. Cuando una boletería pida algo propio, aparece acá para prenderlo solo para ella.</div>'}`;
 }
 async function fbGuardarBol(cambios,ok){
   try{await fs.doc('boleterias/'+window.__bid).update(cambios);Object.assign(window.__bol,cambios);aplicarMarca();toast(ok||'Guardado');renderConfig()}catch(e){toast('No se pudo guardar')}}
-document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(!b||rol()!=='soporte')return;const a=b.dataset.act;
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(!b||!(rol()==='soporte'||rol()==='duena'))return;const a=b.dataset.act;
+  if((a==='bo-pausar'||a==='bo-activar')&&rol()!=='soporte')return;
   if(a==='bo-guardar'){const n=$('#bo-nom').value.trim();if(!n){toast('Poné un nombre');return}fbGuardarBol({nombre:n,ciudad:$('#bo-ciu').value.trim()},'Nombre guardado')}
   if(a==='bo-sinlogo')fbGuardarBol({logo:''},'Logo quitado');
   if(a==='bo-color'){const k=b.dataset.id;if(PALETAS[k])fbGuardarBol({paleta:k},'Colores: '+PALETAS[k].n)}
@@ -2365,7 +2411,45 @@ async function importarRespaldo(){
   finally{b.disabled=false}
 }
 // arranca cuando el login confirmó el usuario
-window.__arrancar=()=>{fbCabecera();arrancar(0)};
+/* ===== Acceso de soporte: la dueña lo da por un tiempo, lo puede quitar cuando quiera, y queda registrado ===== */
+const ACC_OPC=[[1,'1 hora'],[4,'4 horas'],[24,'24 horas']];
+let accDoc=null,accLog=[],accUnsub=null,accLogUnsub=null,accVistas=new Set();
+function accSubs(){
+  if(accUnsub)return;const r=rol();if(r!=='soporte'&&r!=='duena')return;
+  accUnsub=fbDb.doc('acceso/soporte').onSnapshot(x=>{accDoc=x.exists?x.data():null;
+    if(r==='soporte'&&!accVigente(accDoc)){try{localStorage.removeItem('bid')}catch(e){}alert('El acceso de soporte a esta boletería terminó.');location.reload();return}
+    fbCabecera();if(tab==='config')renderConfig()},()=>{});
+  if(r==='duena')accLogUnsub=fbDb.collection('accesos_soporte').orderBy('ts','desc').limit(40).onSnapshot(x=>{accLog=x.docs.map(d=>d.data());if(tab==='config')renderConfig()},()=>{});
+}
+function accRegistrar(accion,detalle){if(rol()!=='soporte')return;try{fbDb.collection('accesos_soporte').add({ts:Date.now(),email:USR().email,accion,detalle:detalle||''})}catch(e){}}
+const TABN={vender:'Vender',planilla:'Planilla',cajas:'Cajas',cuentas:'Cuentas',rendir:'Rendiciones',resumen:'Resumen',stats:'Estadísticas',balance:'Balance',config:'Configuración'};
+const _showTabAcc=showTab;
+showTab=function(t){_showTabAcc(t);if(rol()==='soporte'&&!accVistas.has(tab)){accVistas.add(tab);accRegistrar('vio',TABN[tab]||tab)}};
+async function accDar(horas){if(rol()!=='duena')return;
+  try{await fbDb.doc('acceso/soporte').set({hasta:Date.now()+horas*3600000,desde:Date.now(),horas,quien:USR().nombre,email:USR().email});toast(`Soporte puede entrar durante ${horas===1?'1 hora':horas+' horas'}`)}catch(e){toast('No se pudo guardar')}}
+async function accQuitar(){const r=rol();
+  if(r==='soporte'&&!confirm('¿Terminaste? Se cierra tu acceso a los datos de esta boletería.'))return;
+  try{if(r==='soporte')accRegistrar('cerró','Soporte cerró el acceso');
+    await fbDb.doc('acceso/soporte').update({hasta:Date.now(),cerrado:Date.now(),cerradoPor:r==='soporte'?'Soporte':USR().nombre});toast('Acceso de soporte cerrado')}catch(e){toast('No se pudo cerrar')}}
+function panelAccesoSoporte(){
+  let ap=document.getElementById('k-acc-panel');const r=rol();
+  if(r!=='duena'&&r!=='soporte'){if(ap)ap.hidden=true;return}
+  accSubs();
+  if(!ap){ap=document.createElement('div');ap.className='panel tal-panel';ap.id='k-acc-panel';$('#k-resp-panel').before(ap)}
+  ap.hidden=false;const ok=accVigente(accDoc);
+  const AC={entrada:'Entró',vio:'Miró',cerró:'Cerró el acceso'};
+  ap.innerHTML=`<h2>Acceso de soporte</h2>
+    <div class="hint">Soporte de Mi Boletería <b>no ve</b> las ventas, cajas, rendiciones ni el balance de esta boletería. Si necesitás ayuda, dale acceso por un tiempo: se cierra solo al vencer, lo podés quitar cuando quieras, y soporte lo cierra cuando termina. Todo queda registrado acá.</div>
+    <div style="margin:10px 0">${ok?`<span class="chip warn">Soporte tiene acceso hasta el ${hhmm(+accDoc.hasta)}</span>`:'<span class="chip">Soporte sin acceso</span>'}</div>
+    <div class="row" style="gap:6px;flex-wrap:wrap">${r==='duena'?ACC_OPC.map(([h,t])=>`<button class="btn small${ok?'':' primary'}" data-act="acc-dar" data-id="${h}">${ok?'Cambiar a':'Dar acceso por'} ${t}</button>`).join(''):''}
+      ${ok?`<button class="btn small" data-act="acc-quitar">${r==='soporte'?'Terminé, cerrar el acceso':'Quitar acceso ahora'}</button>`:''}</div>
+    ${r==='duena'?`<details style="margin-top:10px"${accLog.length?'':' hidden'}><summary class="hint" style="cursor:pointer">Historial de accesos de soporte</summary>
+      <div class="tablewrap"><table><thead><tr><th>Cuándo</th><th>Qué</th><th>Detalle</th></tr></thead><tbody>${accLog.map(x=>`<tr><td class="mono">${hhmm(x.ts)}</td><td>${AC[x.accion]||esc(x.accion)}</td><td>${esc(x.detalle||'')}</td></tr>`).join('')}</tbody></table></div></details>`:''}`;
+}
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(!b)return;
+  if(b.dataset.act==='acc-dar')accDar(+b.dataset.id);
+  if(b.dataset.act==='acc-quitar')accQuitar()});
+window.__arrancar=()=>{fbCabecera();arrancar(0);if(rol()==='soporte'){accSubs();accRegistrar('entrada','Entró a los datos')}else if(rol()==='duena')accSubs()};
 if(window.__arrancarPend)window.__arrancar();
 </script>
 
