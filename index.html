@@ -210,6 +210,10 @@ tr.dudoso td{background:var(--accent-soft)}
         <div><h2 id="mc-tit">Mi caja de hoy</h2><span class="hint" id="mc-fecha"></span></div>
         <button class="btn dl" data-act="pdf-caja-mia" hidden>Descargar cierre (PDF)</button>
       </div>
+      <div class="row" style="align-items:flex-end;gap:6px">
+        <div class="seg"><button class="btn small" type="button" data-mcd="hoy">Hoy</button><button class="btn small" type="button" data-mcd="ayer">Ayer</button></div>
+        <div class="field" style="width:170px"><label class="label" for="mc-dia">Ver otro día</label><input id="mc-dia" type="date"></div>
+      </div>
       <div id="mc-tot"></div>
       <div class="hint">Si cargaste algo mal, o el pasajero cambió la fecha o canceló, tocá <b>Corregir</b> en la venta.</div>
       <div id="mc-list"></div>
@@ -784,7 +788,8 @@ const fallo=(e,msg)=>{if(e&&e.code==='invalid_argument')marcarSoloLectura();else
 let tab=(()=>{const h=location.hash.slice(1);return ['vender','planilla','cajas','cuentas','rendir','resumen','stats','balance','config'].includes(h)?h:'vender'})();
 
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2800)}
-function ventas(){const m=new Map([...pend,...devs,...recent]);return [...m.values()].sort((a,b)=>b.ts-a.ts)}
+let diaExtra=new Map(),diaCargado=new Set();
+function ventas(){const m=new Map([...diaExtra,...pend,...devs,...recent]);return [...m.values()].sort((a,b)=>b.ts-a.ts)}
 const TIPOS={cud:'Pase CUD',canje:'Canje',seguro:'Seguro'};
 /* Seguro fijo NO comisionable que cobra una empresa por cada movimiento de boleto (ej. 20 de Junio, $1.500).
    Va incluido en el importe del boleto; la comisión se calcula sobre (importe - seguro). */
@@ -963,8 +968,11 @@ $('#f-bus').onsubmit=ev=>{ev.preventDefault();buscarBoleto()};
 function renderVender(){
   renderHuecos();
   const vid=$('#v-vend').value, vend=byId(cfg.vendedoras,vid);
-  const f=hoy();$('#mc-fecha').textContent=fechaLarga(f);
-  $('#mc-tit').textContent=vend?`Caja de hoy · ${vend.nombre}`:'Mi caja de hoy';
+  if(!$('#mc-dia').value)$('#mc-dia').value=hoy();$('#mc-dia').max=hoy();
+  const f=$('#mc-dia').value,esHoy=f===hoy();$('#mc-fecha').textContent=fechaLarga(f);
+  $$('[data-mcd]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.mcd==='hoy'&&esHoy)||(b.dataset.mcd==='ayer'&&f===ayer())));
+  $('#mc-tit').textContent=vend?`${esHoy?'Caja de hoy':'Caja del '+dmy(f)} · ${vend.nombre}`:'Mi caja de hoy';
+  if(!esHoy&&db&&!diaCargado.has(f)){diaCargado.add(f);db.collection('ventas').where('fecha','==',f).get().then(q=>{q.docs.forEach(x=>diaExtra.set(x.id,{id:x.id,...x.data()}));if(tab==='vender')renderVender()}).catch(()=>{diaCargado.delete(f)})}
   const emp=byId(cfg.empresas,$('#v-emp').value), imp=parseFloat($('#v-imp').value);
   $('#v-bol').placeholder=emp?fmtPh(emp.id):'';
   if(!confirmKey||!confirmKey.startsWith('dup:')){if(avisoH&&!(imp>0))$('#v-hint').innerHTML=avisoH;else{const tp=$('#v-tipo').value,sg=tp==='seguro'?imp:(!tp?segAplica(emp,$('#v-bol').value,tardeOn&&$('#v-fv').value?$('#v-fv').value:hoy()):0);
@@ -973,9 +981,11 @@ function renderVender(){
   if(!vend){$('#mc-tot').innerHTML='<div class="empty">Elegí tu nombre arriba para ver tu caja.</div>';$('#mc-list').innerHTML='';return}
   const mias=ventas().filter(v=>v.vendedoraId===vid&&v.fecha===f);
   const ok=mias.filter(v=>!v.anulada);
-  $('#mc-tot').innerHTML=ok.length?`<div class="ticket">${porMedio(ok)}</div>`:'<div class="empty">Todavía no registraste ventas hoy. Cargá la primera arriba.</div>';
+  $('#mc-tot').innerHTML=ok.length?`<div class="ticket">${porMedio(ok)}</div>`:(esHoy?'<div class="empty">Todavía no registraste ventas hoy. Cargá la primera arriba.</div>':`<div class="empty">No tenés ventas cargadas el ${dmy(f)}.</div>`);
   $('#mc-list').innerHTML=mias.length?tablaVentas(mias,{vend:false,soloHora:true}):'';
 }
+$('#mc-dia').onchange=()=>{if($('#mc-dia').value>hoy())$('#mc-dia').value=hoy();renderVender()};
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-mcd]');if(!b)return;$('#mc-dia').value=b.dataset.mcd==='ayer'?ayer():hoy();renderVender()});
 function porEmpresa(list){
   const g=agrupar(list,'empresaId','empresa');
   return `<dl class="lines">${g.map(x=>`<dt>${esc(x.nombre)} <span class="hint">(${x.n})</span></dt><dd>${fmt(x.total)}</dd>`).join('')}</dl>`;
@@ -1937,7 +1947,7 @@ document.addEventListener('click',async ev=>{
   if(act==='e-anular'){confirmKey='e-anular';return renderEditorBotones()}
   if(act==='e-anular-no'){confirmKey=null;return renderEditorBotones()}
   if(act==='e-anular-si'){b.disabled=true;return anularVenta()}
-  if(act==='pdf-caja-mia')return pdfCaja($('#v-vend').value,hoy());
+  if(act==='pdf-caja-mia')return pdfCaja($('#v-vend').value,$('#mc-dia').value||hoy());
   if(act==='pdf-caja')return pdfCaja(id,$('#c-fecha').value||hoy(),$('#c-fe').value);
   if(act==='pdf-rend')return pdfRendicion(id);
   if(act==='pdf-ctrl')return pdfControl(id||'');
