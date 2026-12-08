@@ -1756,7 +1756,7 @@ async function cargarRango(d,h){
   for(let i=0;i<60;i++){const s=await db.collection('ventas').where('fecha','>=',d).where('fecha','<=',h).where('ts','>',last).orderBy('ts').limit(1000).get();s.docs.forEach(x=>out.push({id:x.id,...x.data()}));if(s.size<1000)break;last=out[out.length-1].ts}
   return out;
 }
-function rangoRapido(k){const t=hoy(),y=t.slice(0,4);if(k==='mes')return [t.slice(0,8)+'01',t];if(k==='ant'){const m=mesAnterior(t.slice(0,7));return [m+'-01',m+'-31']}if(k==='anio')return [y+'-01-01',t];return ['2000-01-01',t]}
+function rangoRapido(k){const t=hoy(),y=t.slice(0,4);if(k==='mes')return [t.slice(0,8)+'01',t];if(k==='ant'){const m=mesAnterior(t.slice(0,7)),[a,mm]=m.split('-').map(Number);return [m+'-01',ymd(new Date(a,mm,0))]}if(k==='anio')return [y+'-01-01',t];return ['2000-01-01',t]}
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-rg]');if(!b)return;const [d,h]=rangoRapido(b.dataset.rg);$('#st-desde').value=d==='2000-01-01'?'':d;$('#st-hasta').value=h;stRg=b.dataset.rg;renderStats()});
 let stRg='mes';
 const normDest=x=>{const t=String(x||'').trim().replace(/\s+/g,' ');if(!t)return '';const k=slug(t).replace(/-/g,' ');return k};
