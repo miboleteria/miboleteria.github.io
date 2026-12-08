@@ -956,9 +956,12 @@ let talCache={};
 const tals=eid=>activos(cfg.talonarios||[]).filter(t=>t.e===eid).sort((a,b)=>a.desde-b.desde);
 const talDe=(eid,n)=>tals(eid).find(t=>n>=t.desde&&n<=t.hasta);
 function ventasEmp(eid){const m=new Map(talCache[eid]||[]);for(const v of ventas())if(v.empresaId===eid)m.set(v.id,v);return [...m.values()].filter(v=>v.empresaId===eid)}
-async function cargarTal(){if(!db)return;const es=[...new Set(activos(cfg.talonarios||[]).map(t=>t.e))];
-  for(const eid of es){try{const q=await db.collection('ventas').where('empresaId','==',eid).get();const m=new Map();q.docs.forEach(x=>m.set(x.id,{id:x.id,...x.data()}));talCache[eid]=m}catch(e){}}
-  if(es.length)render()}
+/* Se baja una sola vez por empresa con talonarios y después solo llegan los cambios (cada lectura cuenta para el límite de Firebase) */
+let talSubs={};
+function cortarTal(){Object.values(talSubs).forEach(u=>{try{u()}catch(e){}});talSubs={}}
+function escucharTal(){if(!db)return;const es=new Set(activos(cfg.talonarios||[]).map(t=>t.e));
+  for(const eid of Object.keys(talSubs))if(!es.has(eid)){talSubs[eid]();delete talSubs[eid];delete talCache[eid]}
+  for(const eid of es)if(!talSubs[eid])talSubs[eid]=db.collection('ventas').where('empresaId','==',eid).onSnapshot(s=>{talCache[eid]=new Map(s.docs.map(x=>[x.id,{id:x.id,...x.data()}]));repintar()},errConexion)}
 function estadoTal(t,lista){
   const us=new Map();for(const v of (lista||ventasEmp(t.e))){const n=numBol(v.boleto);if(n===null||n<t.desde||n>t.hasta)continue;if(!us.has(n)||(us.get(n).anulada&&!v.anulada))us.set(n,v)}
   const ns=[...us.keys()].sort((a,b)=>a-b),max=ns.length?ns[ns.length-1]:null,faltan=[];
@@ -1746,7 +1749,7 @@ $('#f-mov').onsubmit=async ev=>{
 };
 
 /* ---------- estadísticas ---------- */
-let stData=null, stKey='', stCargando=false;
+let stData=null, stKey='', stCargando=false, stBase=[], stTs=0;
 const DIAS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 async function cargarRango(d,h){
   const out=[];let last=0;
@@ -1784,12 +1787,17 @@ async function renderStats(){
   $$('#st-rapido [data-rg]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.rg===stRg));
   $$('[data-act="st-pdf"],[data-act="st-xls"]').forEach(b=>b.hidden=!downloads);
   if(!$('#st-hasta').value){const [d,h]=rangoRapido('mes');$('#st-desde').value=d;$('#st-hasta').value=h}
-  const d=$('#st-desde').value||'2000-01-01',h=$('#st-hasta').value||hoy(),key=d+'|'+h+'|'+recent.size+'|'+pend.size;
+  const d=$('#st-desde').value||'2000-01-01',h=$('#st-hasta').value||hoy(),key=d+'|'+h;
   if(!db){$('#st-kpis').innerHTML='';return}
-  if(key!==stKey){if(stCargando)return;stCargando=true;$('#st-est').textContent='Calculando…';
-    try{const vs=await cargarRango(d,h);stData={d,h,vs,...calcStats(vs)};stKey=key}catch(e){toast('No se pudieron leer las ventas del período')}finally{stCargando=false}
-    if(tab!=='stats')return}
-  const S=stData;if(!S)return;
+  /* El período se baja una vez (y de nuevo si pasó una hora); las ventas nuevas o corregidas se suman de lo que ya llega en vivo */
+  if(key!==stKey||Date.now()-stTs>3600000){if(stCargando)return;stCargando=true;$('#st-est').textContent='Calculando…';
+    let ok=false;try{stBase=await cargarRango(d,h);stKey=key;stTs=Date.now();ok=true}catch(e){toast('No se pudieron leer las ventas del período')}finally{stCargando=false}
+    if(tab!=='stats')return;
+    if(($('#st-desde').value||'2000-01-01')+'|'+($('#st-hasta').value||hoy())!==key)return renderStats();
+    if(!ok)return}
+  const mv=new Map(stBase.map(v=>[v.id,v]));for(const l of [pend,devs,recent])for(const [id,v] of l)mv.set(id,v);
+  const vsP=[...mv.values()].filter(v=>v.fecha>=d&&v.fecha<=h);stData={d,h,vs:vsP,...calcStats(vsP)};
+  const S=stData;
   $('#st-est').textContent=`${d==='2000-01-01'?'Desde el inicio':dmy(d)} al ${dmy(h)} · ${S.t.n} boletos${S.cud?` · ${S.cud} pases CUD`:''}${S.canjes?` · ${S.canjes} canjes`:''}${S.anuladas?` · ${S.anuladas} anulados (no cuentan)`:''}`;
   $('#st-kpis').innerHTML=`<div class="kpi"><span class="label">Vendido</span><b>${fmt(S.t.total)}</b><span class="hint">${S.t.n} boletos</span></div><div class="kpi acc"><span class="label">Comisión</span><b>${fmt(S.t.com)}</b><span class="hint">ganancia bruta</span></div><div class="kpi"><span class="label">Precio promedio</span><b>${fmt(S.prom)}</b><span class="hint">por boleto</span></div><div class="kpi"><span class="label">Por WhatsApp</span><b>${S.pctWsp==null?'—':S.pctWsp+'%'}</b><span class="hint">de las ventas con canal</span></div>`;
   const mx=Math.max(...S.dias.map(x=>x.total),1);
@@ -1927,7 +1935,7 @@ $('#f-tal').onsubmit=ev=>{ev.preventDefault();if(!puede())return;
   if(!(d>=0)||!(h>=d)){toast('Revisá los números: "hasta" tiene que ser mayor o igual que "desde"');return}
   if(h-d>5000){toast('Ese talonario tiene más de 5000 boletos. Revisá los números.');return}
   const choca=tals(e.id).find(t=>d<=t.hasta&&h>=t.desde);if(choca){toast(`Se superpone con el talonario ${choca.desde}–${choca.hasta}`);return}
-  cfg.talonarios=[...(cfg.talonarios||[]),{id:uid(),activo:true,e:e.id,desde:d,hasta:h,fecha:$('#nt-fec').value||hoy(),ts:Date.now(),quien:quien()}];saveCfg();cargarTal();
+  cfg.talonarios=[...(cfg.talonarios||[]),{id:uid(),activo:true,e:e.id,desde:d,hasta:h,fecha:$('#nt-fec').value||hoy(),ts:Date.now(),quien:quien()}];saveCfg();escucharTal();
   $('#nt-des').value='';$('#nt-has').value='';toast(`Talonario ${d}–${h} de ${e.nombre} cargado`)};
 $('#f-medio').onsubmit=ev=>{ev.preventDefault();const n=$('#nm-nom').value.trim();if(!n)return;addItem('medios',{nombre:n});ev.target.reset();toast('Medio de pago agregado')};
 
@@ -2017,7 +2025,7 @@ document.addEventListener('click',async ev=>{
       const tareas=[...p.vs.map(v=>()=>db.doc('ventas/'+v.id).update({rendida:true,rendicionId:ref.id})),...p.ds.map(v=>()=>db.doc('ventas/'+v.id).update({devolucionPend:false,devolucionRendicionId:ref.id})),...c.aj.map(a=>()=>db.doc('ajustes/'+a.id).update({rendicionId:ref.id}))];
       for(let i=0;i<tareas.length;i+=10)await Promise.all(tareas.slice(i,i+10).map(f=>f()));
       if(cta&&c.neto)await db.collection('movimientos').add({tipo:c.neto<0?'ingreso':'pago_empresa',cuentaId:cta,monto:Math.abs(c.neto),concepto:`Rendición a ${e.nombre} · ventas ${perTxt(desde,hasta)}`,fecha:hoy(),ts:Date.now(),quien:quien(),ref:'rendiciones/'+ref.id});
-      toast(`Rendición a ${e.nombre} registrada`);cargarPend();
+      toast(`Rendición a ${e.nombre} registrada`);
     }catch(err){if(err&&err.code==='invalid_argument'){marcarSoloLectura();return}toast('La rendición quedó a medias. Tocá Registrar de nuevo para completar.')}
     render();
   }
@@ -2037,7 +2045,7 @@ async function aplicarSeguro(eid){
       return db.doc('ventas/'+v.id).update({seguro:sg,comision:nc,historial:[...(v.historial||[]),{ts:Date.now(),quien:quien(),motivo:'Seguro no comisionable',detalle:`Comisión ${fmt(v.comision)} → ${fmt(nc)} (seguro ${fmt(sg)})`,nota:''}]})}))}
     dif=r2(dif);
     if(dif>0)await db.collection('ajustes').add({empresaId:e.id,empresa:e.nombre,tipo:'suma',monto:dif,motivo:`Comisión cobrada de más sobre el seguro en ${rend.length} boletos ya rendidos`,fecha:hoy(),ts:Date.now(),quien:quien(),rendicionId:null});
-    cacheQ.clear();cargarPend();toast(`Listo: ${vs.length} boletos actualizados${dif>0?` · ${fmt(dif)} se suman en la próxima rendición`:''}`)}
+    cacheQ.clear();toast(`Listo: ${vs.length} boletos actualizados${dif>0?` · ${fmt(dif)} se suman en la próxima rendición`:''}`)}
   catch(err){fallo(err,'Se cortó a mitad de camino. Tocá de nuevo: sigue con los que faltan.')}
 }
 
@@ -2255,37 +2263,33 @@ async function arrancar(intento){
   claude.use('db').then(d=>{
     if(!d){$('#estado').textContent='Sin conexión';$('#aviso').hidden=false;$('#aviso').textContent='No se pudo conectar con los datos. Iniciá sesión en Claude y volvé a abrir la página.';return}
     db=d;cfgRef=db.doc('config/main');conectar();
-    setInterval(()=>{if(document.visibilityState==='visible')cargarPend()},60000);
-    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){cargarPend();if(caido)conectar()}});
+    /* Solo redibuja (por el cambio de día): no vuelve a leer la base */
+    setInterval(()=>{if(document.visibilityState==='visible')render()},60000);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){render();if(caido)conectar()}});
   });
 }
-let subs=[],caido=false,pendCargando=false;
-async function cargarPend(){
-  if(!db||pendCargando)return;pendCargando=true;
-  try{const out=new Map();let last=0;
-    for(let i=0;i<20;i++){const s=await db.collection('ventas').where('rendida','==',false).where('ts','>',last).orderBy('ts').limit(400).get();s.docs.forEach(x=>out.set(x.id,{id:x.id,...x.data()}));if(s.size<400)break;last=s.docs[s.docs.length-1].data().ts}
-    pend=out;render();cargarTal()}
-  catch(e){}finally{pendCargando=false}
+let subs=[],caido=false,repT=null;
+/* Junta varios cambios seguidos (por ejemplo, al rendir) en un solo redibujado */
+function repintar(){clearTimeout(repT);repT=setTimeout(render,120)}
+function errConexion(e){
+  if(e&&e.code==='revoked'){$('#estado').textContent='Sin conexión';$('#aviso').hidden=false;$('#aviso').textContent='Tu acceso a esta página cambió. Pedile acceso de nuevo a quien la administra.';return}
+  if(caido)return;caido=true;$('#estado').textContent='Reconectando…';
+  clearTimeout(conectar.t);conectar.t=setTimeout(conectar,e&&e.code==='resource_exhausted'?15000:4000);
 }
 function conectar(){
-  subs.forEach(u=>{try{u()}catch(e){}});subs=[];caido=false;
+  clearTimeout(conectar.t);subs.forEach(u=>{try{u()}catch(e){}});subs=[];cortarTal();caido=false;
   const f=hoy();$('#estado').textContent='En línea · '+fechaLarga(f);
-  const err=e=>{
-    if(e&&e.code==='revoked'){$('#estado').textContent='Sin conexión';$('#aviso').hidden=false;$('#aviso').textContent='Tu acceso a esta página cambió. Pedile acceso de nuevo a quien la administra.';return}
-    if(caido)return;caido=true;$('#estado').textContent='Reconectando…';
-    clearTimeout(conectar.t);conectar.t=setTimeout(conectar,e&&e.code==='resource_exhausted'?15000:4000);
-  };
-  const sub=(ref,fn)=>subs.push(ref.onSnapshot(fn,err));
+  const sub=(ref,fn)=>subs.push(ref.onSnapshot(fn,errConexion));
     const mapa=s=>new Map(s.docs.map(x=>[x.id,{id:x.id,...x.data()}]));
-    sub(cfgRef,s=>{const x=s.exists?s.data():{};cfg={...x,empresas:[...(x.empresas||[])],vendedoras:[...(x.vendedoras||[])],medios:[...(x.medios||[])],duenas:[...(x.duenas||[])],cuentas:[...(x.cuentas||[])]};serverCfg=JSON.parse(JSON.stringify(cfg));render()});
+    sub(cfgRef,s=>{const x=s.exists?s.data():{};cfg={...x,empresas:[...(x.empresas||[])],vendedoras:[...(x.vendedoras||[])],medios:[...(x.medios||[])],duenas:[...(x.duenas||[])],cuentas:[...(x.cuentas||[])]};serverCfg=JSON.parse(JSON.stringify(cfg));render();escucharTal()});
     sub(db.collection('ventas').orderBy('ts','desc').limit(500),s=>{recent=mapa(s);render()});
     sub(db.collection('ventas').where('devolucionPend','==',true).limit(500),s=>{devs=mapa(s);render()});
-    if(esEmp()){cargarPend();return}
+    sub(db.collection('ventas').where('rendida','==',false),s=>{pend=mapa(s);repintar()});
+    if(esEmp())return;
     sub(db.collection('ajustes').orderBy('ts','desc').limit(500),s=>{ajustes=s.docs.map(x=>({id:x.id,...x.data()}));render()});
     sub(db.collection('planes').limit(500),s=>{planes=s.docs.map(x=>({id:x.id,...x.data()}));if(tab==='balance')renderBalance()});
     sub(db.collection('movimientos').orderBy('ts','desc').limit(1000),s=>{movs=s.docs.map(x=>({id:x.id,...x.data()}));if(tab==='cuentas'||tab==='balance')render()});
     sub(db.collection('rendiciones').orderBy('ts','desc').limit(200),s=>{rendiciones=s.docs.map(x=>({id:x.id,...x.data()}));render()});
-    cargarPend();
 }
 </script>
 
@@ -2406,7 +2410,7 @@ async function importarRespaldo(){
   if(!confirm(`Se van a cargar ${ops.length} registros (${nv} ventas${usrs.length?', '+usrs.length+' usuarios':''}) en ${BOLN()}, del respaldo del ${new Date(data.fecha).toLocaleString('es-AR')}. ¿Seguimos?`))return;
   const b=document.querySelector('[data-act="imp-go"]');b.disabled=true;
   try{for(let i=0;i<ops.length;i+=400){const batch=fs.batch();ops.slice(i,i+400).forEach(([p,d])=>batch.set(fs.doc(RUTA(p)),d));await batch.commit();msg.textContent=`Cargando… ${Math.min(ops.length,i+400)} de ${ops.length}`}
-    msg.innerHTML=`<span class="okc">Listo: se cargaron ${ops.length} registros.</span>`;toast('Respaldo importado');cacheQ.clear();cargarPend();
+    msg.innerHTML=`<span class="okc">Listo: se cargaron ${ops.length} registros.</span>`;toast('Respaldo importado');cacheQ.clear();
   }catch(e){msg.innerHTML=`<span class="mal">Se cortó a mitad de camino (${esc((e&&e.code)||'error')}). Podés volver a importar el mismo archivo: no se duplica nada.</span>`}
   finally{b.disabled=false}
 }
