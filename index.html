@@ -4,10 +4,13 @@
 /* Quien ya usa la app va derecho a app.html: si abrió desde el ícono del celular o si ya ingresó alguna vez en este navegador.
    Para ver esta página igual: agregar ?pagina a la dirección. */
 (function(){try{
-  if(new URLSearchParams(location.search).has('pagina'))return;
+  /* La copia vieja de GitHub (miboleteria.github.io) manda todo a la dirección principal */
+  var gh=/github.io$/.test(location.hostname),base=gh?'https://miboleteriafacil.com.ar/':'';
+  if(!gh&&new URLSearchParams(location.search).has('pagina'))return;
   var icono=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches,conocido=false;
   try{conocido=['paleta','recordar','vendedora','bid'].some(function(k){return localStorage.getItem(k)!==null})}catch(e){}
-  if(icono||conocido)location.replace('app.html'+location.hash);
+  if(icono||conocido)location.replace(base+'app.html'+location.hash);
+  else if(gh)location.replace(base+location.search+location.hash);
 }catch(e){}})();
 </script><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
