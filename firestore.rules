@@ -1,0 +1,94 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Quién es quién ----------
+    function mail() { return request.auth.token.email.lower(); }
+    function logueado() { return request.auth != null && request.auth.token.email_verified == true; }
+    // Soporte / plataforma (Mi Boletería): administra boleterías y usuarios, pero NO ve números
+    function esPlataforma() { return logueado() && mail() in ['rogelioframirez@gmail.com', 'rogelioframirez2@gmail.com']; }
+    function perfil() { return get(/databases/$(database)/documents/usuarios/$(mail())).data; }
+    function tienePerfil() { return logueado() && exists(/databases/$(database)/documents/usuarios/$(mail())) && perfil().activo != false; }
+    function bolActiva(bid) { return get(/databases/$(database)/documents/boleterias/$(bid)).data.activa != false; }
+    function deBol(bid) { return tienePerfil() && perfil().boleteriaId == bid && bolActiva(bid); }
+    function esDuena(bid) { return deBol(bid) && perfil().rol == 'duena'; }
+    function esVend(bid) { return deBol(bid) && perfil().rol == 'empleada'; }
+
+    // Acceso de soporte: solo mientras la dueña lo tenga habilitado (vence solo)
+    function accesoDoc(bid) { return /databases/$(database)/documents/boleterias/$(bid)/acceso/soporte; }
+    function soporteHabilitado(bid) {
+      return esPlataforma() && exists(accesoDoc(bid)) && get(accesoDoc(bid)).data.hasta > request.time.toMillis();
+    }
+    function maneja(bid) { return esDuena(bid) || soporteHabilitado(bid); }
+    function ve(bid) { return maneja(bid) || esVend(bid); }
+
+    // ---------- Usuarios ----------
+    match /usuarios/{email} {
+      allow read: if logueado() && (email == mail() || esPlataforma()
+                    || (resource.data.boleteriaId is string && esDuena(resource.data.boleteriaId)));
+      allow create: if esPlataforma()
+                    || (esDuena(request.resource.data.boleteriaId) && request.resource.data.rol in ['duena', 'empleada']);
+      allow update: if esPlataforma()
+                    || (esDuena(resource.data.boleteriaId)
+                        && request.resource.data.boleteriaId == resource.data.boleteriaId
+                        && request.resource.data.rol in ['duena', 'empleada']);
+      allow delete: if esPlataforma();
+    }
+
+    // ---------- Boleterías ----------
+    match /boleterias/{bid} {
+      // Ficha de la boletería (nombre, ciudad, logo, colores, activa): sin números
+      allow read: if esPlataforma() || deBol(bid);
+      allow create: if esPlataforma();
+      allow update: if esPlataforma()
+                    || (esDuena(bid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['activa', 'creada', 'maxVend', 'autoAlta', 'plan', 'pruebaHasta', 'cobro', 'pausaMotivo', 'duenaEmail']));
+      allow delete: if false;
+
+      // Permiso de soporte: lo da y lo quita la dueña. Soporte solo puede cerrarlo (nunca alargarlo).
+      match /acceso/{doc} {
+        allow read: if esPlataforma() || esDuena(bid);
+        allow write: if esDuena(bid);
+        allow update: if esDuena(bid)
+                      || (esPlataforma()
+                          && request.resource.data.hasta <= request.time.toMillis()
+                          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hasta', 'cerrado', 'cerradoPor']));
+      }
+
+      // Registro de lo que hizo soporte: lo escribe soporte, lo lee la dueña, nadie lo borra
+      match /accesos_soporte/{id} {
+        allow read: if esDuena(bid) || esPlataforma();
+        allow create: if soporteHabilitado(bid) && request.resource.data.email == mail();
+        allow update, delete: if false;
+      }
+
+      // Configuración (empresas, medios, cuentas…)
+      match /config/{id} {
+        allow read: if ve(bid);
+        allow write: if maneja(bid);
+      }
+
+      // Ventas: las vendedoras cargan y corrigen solo las suyas sin rendir
+      match /ventas/{id} {
+        allow read: if ve(bid);
+        allow create: if maneja(bid)
+                      || (esVend(bid) && request.resource.data.vendedoraId == perfil().vendedoraId);
+        allow update: if maneja(bid)
+                      || (esVend(bid) && resource.data.vendedoraId == perfil().vendedoraId
+                          && resource.data.rendida == false
+                          && request.resource.data.vendedoraId == perfil().vendedoraId
+                          && request.resource.data.rendida == false);
+        allow delete: if soporteHabilitado(bid);
+      }
+
+      // Plata, rendiciones y balance: solo dueñas (y soporte con permiso)
+      match /rendiciones/{id} { allow read, write: if maneja(bid); }
+      match /ajustes/{id}     { allow read, write: if maneja(bid); }
+      match /planes/{id}      { allow read, write: if maneja(bid); }
+      match /movimientos/{id} { allow read, write: if maneja(bid); }
+      match /meses/{mes} {
+        allow read, write: if maneja(bid);
+        match /{sub}/{id} { allow read, write: if maneja(bid); }
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>Datos de tu boletería · Mi Boletería</title>
+<meta name="theme-color" content="#125a9f"><link rel="icon" type="image/svg+xml" href="icono-redondo.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap">
+<style>
+/* Pedido de alta. Sirve también como página de regreso de Mercado Pago cuando haya suscripciones. No guarda nada: arma el mensaje de WhatsApp. */
+:root{--ver:#125a9f;--osc:#0b2a55;--fon:#f0f7fd;--gri:#46597a;--t:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--fon);color:var(--osc);font:400 1.125rem/1.5 var(--t)}h1{font-size:clamp(2rem,6vw,2.8rem);line-height:1.08;margin:0;text-wrap:balance}p{margin:14px 0 0;color:var(--gri)}
+.w{max-width:560px;margin:0 auto;padding:0 20px}header{border-bottom:6px solid #74bdec}header a{display:inline-flex;align-items:center;gap:10px;min-height:66px;font-weight:700;font-size:1.35rem;color:inherit;text-decoration:none}main{padding:44px 0 60px}
+:focus-visible{outline:3px solid #e08a00;outline-offset:3px}form{display:grid;gap:18px;margin-top:30px}label{display:grid;gap:6px;font-weight:600}
+input,select{width:100%;min-height:50px;border:1px solid #7089a8;border-radius:8px;padding:0 12px;font:400 1.1rem var(--t);color:var(--osc);background:#fff}
+button{min-height:52px;border:0;border-radius:8px;background:var(--ver);color:#fff;font:600 1.15rem var(--t);cursor:pointer}button:hover{background:#0d4780}
+</style></head><body>
+<header><div class="w"><a href="./?pagina"><img src="icono-redondo.svg" alt="" width="40" height="40">Mi Boletería</a></div></header>
+<main><div class="w"><h1>Pasame los datos de tu boletería</h1>
+<p>Completá esto y mandámelo por WhatsApp. Yo la doy de alta y te aviso cuando ya podés entrar. Ahí empiezan tus 30 días gratis.</p>
+<form id="f"><label>Nombre de la boletería<input id="bol" required maxlength="80" autocomplete="organization"></label>
+<label>Ciudad<input id="ciu" required maxlength="60" autocomplete="address-level2"></label>
+<label>Tu nombre<input id="nom" required maxlength="60" autocomplete="name"></label>
+<label>Correo con el que vas a entrar<input id="cor" type="email" required maxlength="100" autocomplete="email"></label>
+<label>Plan<select id="pla" required><option value="">Elegí tu plan</option><option value="3">Hasta 3 vendedoras</option><option value="6">Hasta 6 vendedoras</option><option value="libre">Sin límite de vendedoras</option></select></label>
+<button>Enviar por WhatsApp</button></form>
+<p>Se abre WhatsApp con el mensaje escrito. Falta que toques enviar.</p></div></main>
+<script>
+const WHATSAPP = '5493435111558', $ = i => document.getElementById(i), p = new URLSearchParams(location.search).get('plan');
+if (['3', '6', 'libre'].includes(p)) $('pla').value = p;
+$('f').addEventListener('submit', e => { e.preventDefault();
+  const v = i => $(i).value.trim();
+  location.href = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent('Hola, quiero probar Mi Boletería 30 días gratis.\n\nBoletería: ' + v('bol') + '\nCiudad: ' + v('ciu') + '\nNombre: ' + v('nom') + '\nCorreo: ' + v('cor') + '\nPlan: ' + $('pla').selectedOptions[0].text);
+});
+</script></body></html>
