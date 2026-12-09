@@ -6,7 +6,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<meta name="theme-color" content="#3d6b45">
+<meta name="theme-color" content="#0f3d78">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,54 +14,54 @@
 <style>
 /* Layout: tablero de terminal arriba (marca + pestañas), contenido en una columna ancha con tarjetas por vendedora/empresa */
 :root{
-  --bg:#f2f4ef; --surface:#ffffff; --ink:#1e2b1f; --muted:#5e6b5d; --line:#d4dbd1; --chip:#e6ebe2;
-  --accent:#3f6b44; --accent-soft:#e1ebdd; --on-accent:#ffffff;
-  --board:#3f6142; --board-ink:#ffffff; --board-muted:#c9dcc4;
+  --bg:#f0f7fd; --surface:#ffffff; --ink:#0b2a55; --muted:#46597a; --line:#c3d8ea; --chip:#e0eef9;
+  --accent:#125a9f; --accent-soft:#d6eafa; --on-accent:#ffffff;
+  --board:#0f3d78; --board-ink:#ffffff; --board-muted:#bfdcf3; --board-luz:#ffd25e;
   --ok:#2e7d46; --bad:#b3261e; --warn:#9a5b00; --scrim:rgba(14,24,15,.55);
   --f-ui:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
   --f-num:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#111712; --surface:#1a231b; --ink:#e6ede4; --muted:#9aaa98; --line:#2c3a2d; --chip:#223024;
-  --accent:#9ccb95; --accent-soft:#263826; --on-accent:#102012;
-  --board:#1f3322; --board-ink:#e8f2e4; --board-muted:#9fb89b;
+  --bg:#0a1524; --surface:#122136; --ink:#e6f0fa; --muted:#9fb3cb; --line:#263c58; --chip:#1b2f49;
+  --accent:#8ecbf3; --accent-soft:#1c3d5f; --on-accent:#0a1c30;
+  --board:#0f2f5a; --board-ink:#f2f2f2; --board-muted:#a9c8e3; --board-luz:#ffd25e;
   --ok:#6fcf8e; --bad:#ff8a80; --warn:#e8c26a; --scrim:rgba(0,0,0,.65); color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --bg:#111712; --surface:#1a231b; --ink:#e6ede4; --muted:#9aaa98; --line:#2c3a2d; --chip:#223024;
-  --accent:#9ccb95; --accent-soft:#263826; --on-accent:#102012;
-  --board:#1f3322; --board-ink:#e8f2e4; --board-muted:#9fb89b;
+  --bg:#0a1524; --surface:#122136; --ink:#e6f0fa; --muted:#9fb3cb; --line:#263c58; --chip:#1b2f49;
+  --accent:#8ecbf3; --accent-soft:#1c3d5f; --on-accent:#0a1c30;
+  --board:#0f2f5a; --board-ink:#f2f2f2; --board-muted:#a9c8e3; --board-luz:#ffd25e;
   --ok:#6fcf8e; --bad:#ff8a80; --warn:#e8c26a; --scrim:rgba(0,0,0,.65); color-scheme:dark;
 }
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:15px;line-height:1.45}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:15px;line-height:1.45}
 .wrap{max-width:1100px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-header.board{background:var(--board);color:var(--board-ink)}
+header.board{background:var(--board);color:var(--board-ink)} header.board::after,#login .lfra{content:"";display:block;height:9px;background:linear-gradient(#74bdec 0 3px,#fff 3px 6px,#74bdec 6px)}
 header .wrap{padding-block:14px 0;display:flex;flex-direction:column;gap:12px}
 .brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.brand h1{margin:0;font-size:22px;letter-spacing:.04em;text-transform:uppercase;font-weight:700;line-height:1.1}
+.brand h1{margin:0;font-size:25px;font-weight:700;line-height:1.1}
 .logo-name{display:flex;align-items:center;gap:12px;min-width:0}
-.logo{width:48px;height:48px;border-radius:10px;object-fit:cover;flex:none;border:2px solid var(--board-muted)}
-.sub{font-size:13px;color:var(--board-muted);letter-spacing:.04em}
+.logo{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none}
+.sub{font-size:14px;color:var(--board-muted)}
 .brand small{color:var(--board-muted);font-family:var(--f-num);font-size:12px}
 nav.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
-nav.tabs button{font:inherit;font-weight:600;letter-spacing:.04em;text-transform:uppercase;font-size:13px;background:none;border:0;color:var(--board-muted);padding:10px 12px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
-nav.tabs button[aria-selected="true"]{color:var(--board-ink);border-bottom-color:var(--board-ink)}
+nav.tabs button{font:inherit;font-weight:600;font-size:16px;background:none;border:0;color:var(--board-muted);padding:10px 12px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--board-ink);border-bottom-color:var(--board-luz,var(--board-ink))}
 nav.tabs button:focus-visible{outline:2px solid var(--board-ink);outline-offset:-2px}
 main .wrap{padding-block:20px 48px;display:flex;flex-direction:column;gap:20px}
 section[data-view]{display:flex;flex-direction:column;gap:20px}
 h2{font-size:20px;margin:0;text-wrap:balance}
 h3{font-size:16px;margin:0}
-.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.label{font-size:14px;color:var(--muted);font-weight:600}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
 .cards{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
-input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px;width:100%;min-width:0}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-width:0}
 input:disabled,select:disabled{opacity:.55}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 input.num{font-family:var(--f-num)}
-.btn{font:inherit;font-weight:600;border-radius:6px;padding:10px 14px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer;white-space:nowrap}
+.btn{font:inherit;font-weight:600;border-radius:8px;padding:10px 14px;border:1px solid var(--line);background:var(--chip);color:var(--ink);cursor:pointer;white-space:nowrap}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .btn.small{padding:5px 9px;font-size:13px}
 .btn.danger{color:var(--bad)}
@@ -81,7 +81,7 @@ tr.anulada td.keep{text-decoration:none}
 .tarde-box strong{color:var(--warn)}
 .chip.ok{color:var(--ok)} .chip.bad{color:var(--bad)} .chip.warn{color:var(--warn)} .chip.acc{background:var(--accent-soft);color:var(--ink)}
 .kpis{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
-.kpi{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.kpi{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .kpi b{font-family:var(--f-num);font-size:22px;font-weight:600}
 .kpi.acc{border-color:var(--accent);background:var(--accent-soft)}
 .ticket{border:1px dashed var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
@@ -141,7 +141,7 @@ tr.dudoso td{background:var(--accent-soft)}
 
 <header class="board">
   <div class="wrap">
-    <div class="brand"><div class="logo-name"><img class="logo" id="bol-logo" alt="" src="icon-192.png"><div><h1 id="bol-nombre">Mi Boletería</h1><span class="sub" id="bol-ciudad"></span></div></div><small id="estado">Conectando…</small></div>
+    <div class="brand"><div class="logo-name"><img class="logo" id="bol-logo" alt="" src="boleto.svg"><div><h1 id="bol-nombre">Mi Boletería</h1><span class="sub" id="bol-ciudad"></span></div></div><small id="estado">Conectando…</small></div>
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="vender" aria-selected="true">Vender</button>
       <button role="tab" data-tab="planilla" aria-selected="false">Planilla</button>
@@ -542,9 +542,13 @@ tr.dudoso td{background:var(--accent-soft)}
 <style>
 #login{position:fixed;inset:0;z-index:9999;background:var(--bg,#f2f3ee);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
 #login[hidden]{display:none!important}
-#login .lbox{background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:14px;max-width:400px;width:100%;padding:24px;display:flex;flex-direction:column;gap:12px}
-#login .lbox h1{font-size:20px;margin:0}
-#login .lbox img{width:64px;height:64px;border-radius:12px}
+#login .lbox{background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:16px;margin:auto;max-width:400px;width:100%;padding:24px;display:flex;flex-direction:column;gap:12px}
+#login .lbox h1{font-size:26px;line-height:1.1;margin:0}
+#login .lbox>.lmar{display:flex;align-items:center;gap:14px;margin:-24px -24px 0;padding:22px 24px;background:var(--board);color:var(--board-ink);border-radius:15px 15px 0 0}
+#login .lfra{margin:-12px -24px 8px}
+#login .lmar img{width:76px;height:76px;margin:-8px 0}
+#login .gbtn{width:100%}
+#login .lmar p{margin:5px 0 0;color:var(--board-muted);font-size:15px;line-height:1.3}
 #login .lsep{display:flex;align-items:center;gap:8px;color:var(--muted,#777);font-size:13px}
 #login .lsep:before,#login .lsep:after{content:"";flex:1;height:1px;background:var(--line,#ddd)}
 #login input{width:100%}
@@ -572,12 +576,18 @@ const SOPORTE_EMAIL=SOPORTE[0];
 /* ===== Varias boleterías en la misma app: cada una guarda todo en su propio "cajón" (boleterias/<id>/...) ===== */
 let BID='';window.__bol=null;window.__bid='';
 const RUTA=p=>(!BID||/^(usuarios|boleterias)(\/|$)/.test(p))?p:'boleterias/'+BID+'/'+p;
+/* Tope de vendedoras: lo fija soporte en la ficha de la boletería (maxVend; 0 o vacío = sin tope). Cuenta las cuentas de vendedora con acceso. */
+const vendConAcceso=(us,menos)=>us.filter(u=>u.rol==='empleada'&&u.activo!==false&&u.id!==menos).length;
+const topeLleno=(b,us,menos)=>+(b&&b.maxVend)>0&&vendConAcceso(us,menos)>=+b.maxVend;
+const topeTxt=(b,us)=>'Vendedoras con acceso: <b>'+vendConAcceso(us)+(+(b&&b.maxVend)>0?' de '+(+b.maxVend):'')+'</b>'+(+(b&&b.maxVend)>0?'':' (sin tope)');
 const BOLN=()=>(window.__bol&&window.__bol.nombre)||'Mi Boletería';
 const BOLC=()=>(window.__bol&&window.__bol.ciudad)||'';
 const funcion=k=>!!(window.__bol&&window.__bol.funciones&&window.__bol.funciones[k]);
 
 /* ===== Paletas de colores por boletería (se elige en Configuración → Boletería) ===== */
 const PALETAS={
+  marca:{n:'Celeste y blanco',l:{bg:'#f0f7fd',ink:'#0b2a55',muted:'#46597a',line:'#c3d8ea',chip:'#e0eef9',accent:'#125a9f',soft:'#d6eafa',board:'#0f3d78',bm:'#bfdcf3',luz:'#ffd25e'},
+    d:{bg:'#0a1524',surface:'#122136',ink:'#e6f0fa',muted:'#9fb3cb',line:'#263c58',chip:'#1b2f49',accent:'#8ecbf3',soft:'#1c3d5f',on:'#0a1c30',board:'#0f2f5a',bm:'#a9c8e3',luz:'#ffd25e'}},
   verde:{n:'Verde',l:{bg:'#f2f4ef',ink:'#1e2b1f',muted:'#5e6b5d',line:'#d4dbd1',chip:'#e6ebe2',accent:'#3f6b44',soft:'#e1ebdd',board:'#3f6142',bm:'#c9dcc4'},
     d:{bg:'#111712',surface:'#1a231b',ink:'#e6ede4',muted:'#9aaa98',line:'#2c3a2d',chip:'#223024',accent:'#9ccb95',soft:'#263826',on:'#102012',board:'#1f3322',bm:'#9fb89b'}},
   gris:{n:'Gris oscuro',l:{bg:'#f3f3f2',ink:'#1f2123',muted:'#5f6368',line:'#d6d7d9',chip:'#e7e8ea',accent:'#3a3f45',soft:'#e4e6e9',board:'#2b2f33',bm:'#c3c7cc'},
@@ -589,22 +599,22 @@ const PALETAS={
   naranja:{n:'Naranja',l:{bg:'#f8f4ef',ink:'#2b2117',muted:'#6f6152',line:'#e5d9cb',chip:'#f0e6da',accent:'#b5541b',soft:'#f6e3d4',board:'#a34a16',bm:'#f3cfb4'},
     d:{bg:'#16110c',surface:'#211913',ink:'#f2e9df',muted:'#b5a493',line:'#3b2e22',chip:'#2c2219',accent:'#f0a873',soft:'#3d2a1b',on:'#1d1209',board:'#3e2412',bm:'#d7b291'}}
 };
-const PAL=()=>PALETAS[(window.__bol&&window.__bol.paleta)||'verde']||PALETAS.verde;
+const PAL=()=>PALETAS[(window.__bol&&window.__bol.paleta)||'marca']||PALETAS.marca;
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const PDFC=()=>{const l=PAL().l,mix=(a,b,t)=>rgb(a).map((x,i)=>Math.round(x+(rgb(b)[i]-x)*t));
   return {board:rgb(l.board),bm:rgb(l.bm),ink:rgb(l.ink),muted:rgb(l.muted),accent:rgb(l.accent),soft:rgb(l.soft),alt:mix(l.bg,'#ffffff',.5),track:rgb(l.chip)}};
 function aplicarPaleta(){const p=PAL(),l=p.l,d=p.d;
-  const v=x=>`--bg:${x.bg};--ink:${x.ink};--muted:${x.muted};--line:${x.line};--chip:${x.chip};--accent:${x.accent};--accent-soft:${x.soft};--board:${x.board};--board-muted:${x.bm};`;
+  const v=x=>`--bg:${x.bg};--ink:${x.ink};--muted:${x.muted};--line:${x.line};--chip:${x.chip};--accent:${x.accent};--accent-soft:${x.soft};--board:${x.board};--board-muted:${x.bm};--board-luz:${x.luz||'#ffffff'};`;
   let st=document.getElementById('paleta');if(!st){st=document.createElement('style');st.id='paleta';document.head.appendChild(st)}
   st.textContent=`:root{${v(l)}--on-accent:#ffffff;--board-ink:#ffffff}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${v(d)}--surface:${d.surface};--on-accent:${d.on};--board-ink:#f2f2f2}}
 :root[data-theme="dark"]{${v(d)}--surface:${d.surface};--on-accent:${d.on};--board-ink:#f2f2f2}`;
   document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.content=l.board);
-  try{localStorage.setItem('paleta',(window.__bol&&window.__bol.paleta)||'verde')}catch(e){}}
+  try{localStorage.setItem('paleta',(window.__bol&&window.__bol.paleta)||'marca')}catch(e){}}
 function aplicarMarca(){const b=window.__bol||{};aplicarPaleta();document.title=BOLN()+' · Mi Boletería';
   const n=document.getElementById('bol-nombre');if(n)n.textContent=BOLN();
   const c=document.getElementById('bol-ciudad');if(c)c.textContent=BOLC();
-  const l=document.getElementById('bol-logo');if(l)l.src=b.logo||'icon-192.png';
+  const l=document.getElementById('bol-logo');if(l)l.src=b.logo||'boleto.svg';
   LOGO=b.logo||''}
 try{const k=localStorage.getItem('paleta');if(k&&PALETAS[k]){window.__bol={paleta:k};aplicarPaleta();window.__bol=null}}catch(e){}
 firebase.initializeApp(FB_CONFIG);
@@ -649,12 +659,11 @@ const fbDb={
 };
 
 /* ===== Login ===== */
-const LOGO_SRC='icon-192.png';
+const LOGO_SRC='boleto.svg';
 document.addEventListener('DOMContentLoaded',()=>{
   const d=document.createElement('div');d.id='login';
   d.innerHTML=`<div class="lbox">
-    <img src="${LOGO_SRC}" alt="">
-    <h1>Mi Boletería</h1>
+    <div class="lmar"><img src="${LOGO_SRC}" alt=""><div><h1>Mi Boletería</h1><p>Tus ventas, tus cuentas y tu ganancia, al día.</p></div></div><div class="lfra"></div>
     <div class="hint" id="l-sub">Ingresá con tu cuenta para cargar y ver las ventas.</div>
     <div id="l-forms">
       <form id="l-form" autocomplete="off" style="display:flex;flex-direction:column;gap:8px">
@@ -720,14 +729,14 @@ async function elegirBoleteria(msg,$l,forms){
           <div class="hint">${ok?`Acceso de soporte <b>habilitado hasta ${hhmm(+a.hasta)}</b> (lo dio ${esc(a.quien||'la dueña')}).`:'Sin acceso de soporte: no podés ver sus números.'}</div>
           <div class="row" style="gap:6px;flex-wrap:wrap">
             ${ok?`<button class="btn small primary" type="button" data-pb="entrar" data-id="${esc(b.id)}">Entrar a los datos</button>`:''}
-            <button class="btn small" type="button" data-pb="usuarios" data-id="${esc(b.id)}">${abierta===b.id?'Cerrar usuarios':'Usuarios'}</button>
+            <button class="btn small" type="button" data-pb="usuarios" data-id="${esc(b.id)}">${abierta===b.id?'Cerrar usuarios':'Usuarios y tope'}</button>
             ${b.activa===false?`<button class="btn small" type="button" data-pb="activar" data-id="${esc(b.id)}">Reactivar servicio</button>`:`<button class="btn small" type="button" data-pb="pausar" data-id="${esc(b.id)}">Pausar servicio</button>`}
           </div>
           ${abierta===b.id?'<div id="pb-usr" class="hint">Cargando usuarios…</div>':''}
         </div>`}).join('')+
         `<form id="l-nueva" autocomplete="off" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"><b>${lista.length?'Crear una boletería nueva':'Crear la primera boletería'}</b>
           <input id="nb-nom" placeholder="Nombre (ej.: Boletería 24, 25 y 26)" required><input id="nb-ciu" placeholder="Ciudad (ej.: Paraná)">
-          <input id="nb-mail" type="email" placeholder="Correo de la dueña (opcional)"><input id="nb-dn" placeholder="Nombre de la dueña (opcional)">
+          <input id="nb-mail" type="email" placeholder="Correo de la dueña (opcional)"><input id="nb-dn" placeholder="Nombre de la dueña (opcional)"><input id="nb-max" type="number" min="1" step="1" placeholder="Tope de vendedoras (opcional; vacío = sin tope)" aria-label="Tope de vendedoras">
           <button class="btn primary" type="submit">Crear boletería</button></form>`;
       p.querySelectorAll('[data-pb]').forEach(x=>x.onclick=async()=>{const b=lista.find(y=>y.id===x.dataset.id),k=x.dataset.pb;
         if(k==='entrar'){const a=await accesoDe(b.id);accs[b.id]=a;if(!accVigente(a)){msg('Ese acceso ya venció o la dueña lo quitó.',true);return pintar()}return listo(b)}
@@ -738,7 +747,7 @@ async function elegirBoleteria(msg,$l,forms){
         const nombre=p.querySelector('#nb-nom').value.trim(),ciudad=p.querySelector('#nb-ciu').value.trim(),dm=p.querySelector('#nb-mail').value.trim().toLowerCase(),dn=p.querySelector('#nb-dn').value.trim();if(!nombre)return;
         const base=nombre.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)||'boleteria';
         let id=base,i=2;while(lista.some(b=>b.id===id))id=base+'-'+(i++);
-        const b={nombre,ciudad,activa:true,funciones:{},creada:Date.now()};
+        const b={nombre,ciudad,activa:true,funciones:{},creada:Date.now(),maxVend:Math.max(0,parseInt(p.querySelector('#nb-max').value,10)||0),vendedoras:[]};
         try{await fs.doc('boleterias/'+id).set(b);
           if(dm)await fs.doc('usuarios/'+dm).set({nombre:dn||dm,rol:'duena',vendedoraId:'',boleteriaId:id,activo:true,ts:Date.now(),quien:'Soporte'});
           lista.push({id,...b});accs[id]=null;msg(`Boletería creada.${dm?' La dueña ya puede entrar con '+dm+' (la primera vez crea su contraseña).':''}`);pintar()}
@@ -747,15 +756,41 @@ async function elegirBoleteria(msg,$l,forms){
     const usuariosPB=async b=>{const el=document.getElementById('pb-usr');if(!el)return;let us=[];
       try{us=(await fs.collection('usuarios').where('boleteriaId','==',b.id).get()).docs.map(d=>({id:d.id,...d.data()}))}catch(e){el.textContent='No se pudieron leer los usuarios.';return}
       const R={duena:'Dueña',empleada:'Vendedora'};
-      el.innerHTML=(us.length?us.map(u=>`<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0"><b>${esc(u.nombre||u.id)}</b> <span>${esc(u.id)}</span> · ${R[u.rol]||u.rol}${u.activo===false?' <span class="chip warn">sin acceso</span>':''}
-          <button class="btn small" type="button" data-pu="${u.activo===false?'on':'off'}" data-id="${esc(u.id)}">${u.activo===false?'Dar acceso':'Quitar acceso'}</button></div>`).join(''):'Todavía no tiene usuarios.')+
-        `<form id="pu-f" class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px" autocomplete="off"><input id="pu-m" type="email" placeholder="Correo" required style="flex:1;min-width:160px"><input id="pu-n" placeholder="Nombre" required style="flex:1;min-width:120px"><select id="pu-r"><option value="duena">Dueña</option><option value="empleada">Vendedora</option></select><button class="btn small primary" type="submit">Agregar</button></form>
-        <div style="margin-top:4px">Las dueñas también pueden agregar a sus vendedoras desde Configuración → Usuarios, y unir cada cuenta con su nombre en las ventas.</div>`;
-      el.querySelectorAll('[data-pu]').forEach(x=>x.onclick=async()=>{try{await fs.doc('usuarios/'+x.dataset.id).update({activo:x.dataset.pu==='on'});usuariosPB(b)}catch(e){msg('No se pudo guardar.',true)}});
-      el.querySelector('#pu-f').onsubmit=async ev=>{ev.preventDefault();const m=el.querySelector('#pu-m').value.trim().toLowerCase(),n=el.querySelector('#pu-n').value.trim();if(!m||!n)return;
+      /* Los nombres los publica la app de la dueña (solo id y nombre, sin valores por hora). Acá no se lee la configuración de la boletería. */
+      try{const s=await fs.doc('boleterias/'+b.id).get();if(s.exists)Object.assign(b,s.data())}catch(e){}
+      const usados=new Set(us.map(u=>u.vendedoraId).filter(Boolean)),conocidas=Array.isArray(b.vendedoras)?b.vendedoras:[],libres=conocidas.filter(v=>!usados.has(v.id));
+      const nomDe=u=>(conocidas.find(v=>v.id===u.vendedoraId)||{}).nombre||u.nombre;
+      const optV=`<option value="nuevo">Nombre nuevo en las ventas</option>${libres.map(v=>`<option value="${esc(v.id)}">Ya figura como ${esc(v.nombre)}</option>`).join('')}`;
+      /* Devuelve el código con el que va a figurar en las ventas, o null si hay que elegirlo de la lista */
+      const idVend=(sel,nombre)=>{if(sel!=='nuevo')return sel;const ig=conocidas.find(v=>slug(v.nombre)===slug(nombre));
+        if(ig){msg(usados.has(ig.id)?`"${ig.nombre}" ya está unido a otra cuenta. Poné un nombre que la distinga, por ejemplo con el apellido.`:`"${ig.nombre}" ya figura en las ventas. Elegilo en la lista "Nombre en las ventas".`,true);return null}
+        if(us.some(u=>u.vendedoraId&&slug(u.nombre)===slug(nombre))){msg('Ya hay una cuenta con ese nombre. Poné uno que la distinga, por ejemplo con el apellido.',true);return null}
+        return 'v'+uid()};
+      const lleno=menos=>{if(!topeLleno(b,us,menos))return false;msg(`${b.nombre} ya llegó a su tope de ${b.maxVend} ${+b.maxVend===1?'vendedora':'vendedoras'}. Subí el tope o quitale el acceso a otra.`,true);return true};
+      el.innerHTML=`<form id="pu-tope" class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 10px"><span style="flex:1;min-width:170px">${topeTxt(b,us)}</span><label for="pu-max">Tope</label><input id="pu-max" type="number" min="0" step="1" value="${+b.maxVend>0?+b.maxVend:''}" placeholder="Sin tope" style="width:110px"><button class="btn small" type="submit">Guardar tope</button></form>`+
+        (us.length?us.map(u=>{const falta=u.rol==='empleada'&&!u.vendedoraId;return `<div style="border-top:1px solid var(--line);padding:8px 0"><div class="row" style="gap:6px;align-items:center;flex-wrap:wrap"><b>${esc(u.nombre||u.id)}</b> <span style="overflow-wrap:anywhere">${esc(u.id)}</span> · ${R[u.rol]||esc(u.rol)}${u.activo===false?' <span class="chip warn">sin acceso</span>':''}
+          <button class="btn small" type="button" data-pu="${u.activo===false?'on':'off'}" data-id="${esc(u.id)}">${u.activo===false?'Dar acceso':'Quitar acceso'}</button></div>
+          ${falta?`<div class="row" style="gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="chip warn">no puede cargar ventas: falta su nombre</span><select data-pus="${esc(u.id)}" aria-label="Nombre en las ventas" style="flex:1;min-width:190px">${optV}</select><button class="btn small primary" type="button" data-puc="${esc(u.id)}">Completar alta</button></div>`:u.rol==='empleada'?`<div>Figura en las ventas como ${esc(nomDe(u))}.</div>`:''}</div>`}).join(''):'Todavía no tiene usuarios.')+
+        `<form id="pu-f" style="display:flex;flex-direction:column;gap:6px;margin-top:10px" autocomplete="off"><b style="color:var(--ink)">Agregar una persona</b>
+          <select id="pu-r" aria-label="Rol"><option value="empleada">Vendedora</option><option value="duena">Dueña</option></select>
+          <input id="pu-n" placeholder="Nombre" required aria-label="Nombre"><input id="pu-m" type="email" placeholder="Correo" required aria-label="Correo">
+          <select id="pu-v" aria-label="Nombre en las ventas">${optV}</select>
+          <button class="btn primary" type="submit">Agregar</button></form>
+        ${Array.isArray(b.vendedoras)?'':'<div style="margin-top:6px"><b>Ojo:</b> todavía no llegó la lista de nombres de esta boletería. Llega sola cuando una dueña abre la app. Si la persona ya figura en las ventas, esperá a eso para no repetirla.</div>'}
+        <div style="margin-top:6px">El valor de la hora lo carga la dueña en Configuración.</div>`;
+      const sv=el.querySelector('#pu-v'),sr=el.querySelector('#pu-r');sr.onchange=()=>{sv.hidden=sr.value!=='empleada'};
+      el.querySelector('#pu-tope').onsubmit=async ev=>{ev.preventDefault();const n=Math.max(0,parseInt(el.querySelector('#pu-max').value,10)||0);
+        try{await fs.doc('boleterias/'+b.id).update({maxVend:n});b.maxVend=n;const c=vendConAcceso(us);msg(n?`Tope guardado: ${n}.${c>n?` Hoy tiene ${c} con acceso: siguen entrando, pero no se pueden sumar más.`:''}`:'Guardado: sin tope.');usuariosPB(b)}catch(e){msg('No se pudo guardar ('+((e&&e.code)||'error')+').',true)}};
+      el.querySelectorAll('[data-pu]').forEach(x=>x.onclick=async()=>{const u=us.find(y=>y.id===x.dataset.id);if(x.dataset.pu==='on'&&u.rol==='empleada'&&lleno(u.id))return;
+        try{await fs.doc('usuarios/'+u.id).update({activo:x.dataset.pu==='on'});msg('');usuariosPB(b)}catch(e){msg('No se pudo guardar.',true)}});
+      el.querySelectorAll('[data-puc]').forEach(x=>x.onclick=async()=>{const u=us.find(y=>y.id===x.dataset.puc),v=idVend([...el.querySelectorAll('[data-pus]')].find(y=>y.dataset.pus===u.id).value,u.nombre);if(!v)return;
+        try{await fs.doc('usuarios/'+u.id).update({vendedoraId:v});msg(`Listo: ${u.nombre} ya puede cargar ventas.`);usuariosPB(b)}catch(e){msg('No se pudo guardar.',true)}});
+      el.querySelector('#pu-f').onsubmit=async ev=>{ev.preventDefault();const m=el.querySelector('#pu-m').value.trim().toLowerCase(),n=el.querySelector('#pu-n').value.trim(),rl=sr.value;if(!m||!n)return;
         if(SOPORTE.includes(m)){msg('Ese correo es de soporte.',true);return}
-        try{const ya=await fs.doc('usuarios/'+m).get();if(ya.exists&&ya.data().boleteriaId&&ya.data().boleteriaId!==b.id){msg('Ese correo ya está en otra boletería.',true);return}
-          await fs.doc('usuarios/'+m).set({nombre:n,rol:el.querySelector('#pu-r').value,vendedoraId:ya.exists?(ya.data().vendedoraId||''):'',boleteriaId:b.id,activo:true,ts:Date.now(),quien:'Soporte'});msg(`${n} ya puede entrar con ${m}.`);usuariosPB(b)}
+        if(rl==='empleada'&&lleno(m))return;
+        try{const ya=await fs.doc('usuarios/'+m).get(),d=ya.exists?ya.data():{};if(d.boleteriaId&&d.boleteriaId!==b.id){msg('Ese correo ya está en otra boletería.',true);return}
+          let v=d.vendedoraId||'';if(rl==='empleada'&&!v){v=idVend(sv.value,n);if(!v)return}
+          await fs.doc('usuarios/'+m).set({nombre:n,rol:rl,vendedoraId:v,boleteriaId:b.id,activo:true,ts:Date.now(),quien:'Soporte'});msg(`${n} ya puede entrar con ${m}${rl==='empleada'?' y cargar ventas':''}. La primera vez crea su contraseña o usa Google.`);usuariosPB(b)}
         catch(e){msg('No se pudo guardar ('+((e&&e.code)||'error')+').',true)}}};
     pintar();
   })}
@@ -2281,7 +2316,7 @@ function conectar(){
   const f=hoy();$('#estado').textContent='En línea · '+fechaLarga(f);
   const sub=(ref,fn)=>subs.push(ref.onSnapshot(fn,errConexion));
     const mapa=s=>new Map(s.docs.map(x=>[x.id,{id:x.id,...x.data()}]));
-    sub(cfgRef,s=>{const x=s.exists?s.data():{};cfg={...x,empresas:[...(x.empresas||[])],vendedoras:[...(x.vendedoras||[])],medios:[...(x.medios||[])],duenas:[...(x.duenas||[])],cuentas:[...(x.cuentas||[])]};serverCfg=JSON.parse(JSON.stringify(cfg));render();escucharTal()});
+    sub(cfgRef,s=>{const x=s.exists?s.data():{};cfg={...x,empresas:[...(x.empresas||[])],vendedoras:[...(x.vendedoras||[])],medios:[...(x.medios||[])],duenas:[...(x.duenas||[])],cuentas:[...(x.cuentas||[])]};const yo=USR();if(yo&&esEmp()&&yo.vendedoraId&&!byId(cfg.vendedoras,yo.vendedoraId))cfg.vendedoras.push({id:yo.vendedoraId,nombre:yo.nombre,activo:true});serverCfg=JSON.parse(JSON.stringify(cfg));render();escucharTal();if(window.__sincVend)window.__sincVend()});
     sub(db.collection('ventas').orderBy('ts','desc').limit(500),s=>{recent=mapa(s);render()});
     sub(db.collection('ventas').where('devolucionPend','==',true).limit(500),s=>{devs=mapa(s);render()});
     sub(db.collection('ventas').where('rendida','==',false),s=>{pend=mapa(s);repintar()});
@@ -2307,8 +2342,26 @@ function fbCabecera(){
 }
 function fbSubUsuarios(){
   if(fbUnsubU||!(rol()==='soporte'||rol()==='duena'))return;
-  fbUnsubU=db.collection('usuarios').where('boleteriaId','==',window.__bid).onSnapshot(s=>{fbUsuarios=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(a.rol||'').localeCompare(b.rol||'')||(a.nombre||'').localeCompare(b.nombre||''));if(tab==='config')renderConfig()},()=>{});
+  fbUnsubU=fbDb.collection('usuarios').where('boleteriaId','==',window.__bid).onSnapshot(s=>{fbUsuarios=s.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>(a.rol||'').localeCompare(b.rol||'')||(a.nombre||'').localeCompare(b.nombre||''));sincVend();if(tab==='config')renderConfig()},()=>{});
 }
+/* Vendedoras dadas de alta por soporte: soporte no puede leer ni tocar la configuración, así que la app de la dueña
+   suma el nombre a la lista (en una transacción, para no pisar otros cambios) y publica en la ficha solo id y nombre. */
+let sincCorre=false;
+async function sincVend(){
+  if(sincCorre||rol()!=='duena'||!serverCfg)return;
+  const nuevas=fbUsuarios.filter(u=>u.rol==='empleada'&&u.vendedoraId&&!byId(cfg.vendedoras,u.vendedoraId));
+  const pub=activos(cfg.vendedoras).map(v=>({id:v.id,nombre:v.nombre||''})),b=window.__bol||{};
+  const cambio=JSON.stringify((b.vendedoras||[]).map(v=>[v.id,v.nombre]))!==JSON.stringify(pub.map(v=>[v.id,v.nombre]))||!b.vendedoras;
+  if(!nuevas.length&&!cambio)return;
+  sincCorre=true;
+  try{
+    if(nuevas.length){const ref=fs.doc(RUTA('config/main'));
+      await fs.runTransaction(async tx=>{const s=await tx.get(ref),l=(s.exists&&s.data().vendedoras)||[],ag=nuevas.filter(u=>!l.some(v=>v.id===u.vendedoraId)).map(u=>({id:u.vendedoraId,activo:true,nombre:u.nombre||u.id,valorHora:0,valorFinde:0}));
+        if(ag.length)tx.set(ref,{vendedoras:[...l,...ag]},{merge:true})});setTimeout(sincVend,1500)}
+    else{await fs.doc('boleterias/'+window.__bid).update({vendedoras:pub});b.vendedoras=pub}
+  }catch(e){}finally{sincCorre=false}
+}
+window.__sincVend=sincVend;
 const _renderConfig=renderConfig;
 renderConfig=function(){
   _renderConfig();
@@ -2330,6 +2383,7 @@ renderConfig=function(){
   up.innerHTML=`<h2>Usuarios</h2>
     <div class="hint"><b>Dueña:</b> ve y maneja todo, incluida esta lista. <b>Vendedora:</b> solo carga ventas y ve su caja del día. El segundo casillero une la cuenta con el nombre que aparece en las ventas. Para dejar entrar a alguien: agregá acá su correo (Gmail, o el que use con contraseña).</div>
     <div class="hint">Usuarios de <b>${esc(BOLN())}</b>. Soporte de Mi Boletería: no ve los números de la boletería salvo que una dueña le dé acceso (más abajo, "Acceso de soporte").</div>
+    <div>${topeTxt(window.__bol,fbUsuarios)}${topeLleno(window.__bol,fbUsuarios)?'. <span class="hint">Llegaron al tope. Para sumar otra, hablen con soporte o quítenle el acceso a una.</span>':''}</div>
     <div class="list">${lista||'<div class="empty">Todavía no agregaste usuarios.</div>'}</div>
     <form id="f-usr" class="item tal" autocomplete="off">
       <input id="nu-mail" type="email" placeholder="Correo" required aria-label="Correo">
@@ -2340,14 +2394,21 @@ renderConfig=function(){
     </form>`;
   $('#f-usr').onsubmit=async ev=>{ev.preventDefault();const m=$('#nu-mail').value.trim().toLowerCase(),n=$('#nu-nom').value.trim();if(!m||!n)return;
     if(SOPORTE.includes(m)){toast('Ese correo ya es soporte');return}
+    if($('#nu-rol').value==='empleada'&&await topeFrena(m))return;
     try{const ya=await db.doc('usuarios/'+m).get();if(ya.exists&&ya.data().boleteriaId&&ya.data().boleteriaId!==window.__bid){toast('Ese correo ya está en otra boletería');return}}catch(e){}
     try{await db.doc('usuarios/'+m).set({nombre:n,rol:$('#nu-rol').value,vendedoraId:$('#nu-vend').value,boleteriaId:window.__bid,activo:true,ts:Date.now(),quien:quien()});toast(`${n} ya puede entrar con ${m}`);$('#nu-mail').value='';$('#nu-nom').value=''}catch(e){toast('No se pudo guardar')}};
   $('#k-resp-extra').innerHTML=`<div style="margin-top:14px"><h3>Importar respaldo</h3><div class="hint">Carga en esta app un archivo de respaldo (por ejemplo, el que se descargó de la app anterior). Los registros con el mismo código se reemplazan; no se borra nada.</div>
     <div class="row"><input type="file" id="imp-file" accept=".json,application/json"><button class="btn" data-act="imp-go">Importar</button><span class="hint" id="imp-msg">${impMsg}</span></div></div>`;
 };
+async function topeFrena(menos){
+  try{const s=await fs.doc('boleterias/'+window.__bid).get();if(s.exists)window.__bol.maxVend=s.data().maxVend||0}catch(e){}
+  if(!topeLleno(window.__bol,fbUsuarios,menos))return false;
+  toast(`Llegaron al tope de ${window.__bol.maxVend} ${+window.__bol.maxVend===1?'vendedora':'vendedoras'}. Hablen con soporte para ampliarlo.`);return true}
 document.addEventListener('change',async ev=>{const k=ev.target.dataset&&ev.target.dataset.usr;if(!k)return;const i=k.lastIndexOf(':'),id=k.slice(0,i),campo=k.slice(i+1);
+  if(campo==='rol'&&ev.target.value==='empleada'&&(fbUsuarios.find(x=>x.id===id)||{}).activo!==false&&await topeFrena(id)){renderConfig();return}
   try{await db.doc('usuarios/'+id).update({[campo]:ev.target.value});toast('Guardado')}catch(e){toast('No se pudo guardar')}});
 document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-act]');if(!b)return;const act=b.dataset.act,id=b.dataset.id;
+  if(act==='usr-on'&&(fbUsuarios.find(x=>x.id===id)||{}).rol==='empleada'&&await topeFrena(id))return;
   if(act==='usr-on'||act==='usr-off'){try{await db.doc('usuarios/'+id).update({activo:act==='usr-on'});toast(act==='usr-on'?'Acceso habilitado':'Acceso quitado')}catch(e){toast('No se pudo guardar')}}
   if(act==='imp-go')importarRespaldo();
 });
@@ -2369,7 +2430,7 @@ function fbPanelBoleteria(){
       <label class="btn small">Cambiar logo<input type="file" id="bo-logo" accept="image/*" hidden></label>
       ${b.logo?'<button class="btn small" data-act="bo-sinlogo">Quitar logo</button>':''}</div>
     <div style="margin-top:12px"><b>Colores de la app</b> <span class="hint">(pantalla y PDF de esta boletería)</span></div>
-    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${Object.entries(PALETAS).map(([k,p])=>{const sel=((b.paleta||'verde')===k);
+    <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px">${Object.entries(PALETAS).map(([k,p])=>{const sel=((b.paleta||'marca')===k);
       return `<button type="button" class="btn small" data-act="bo-color" data-id="${k}" aria-pressed="${sel}" style="display:inline-flex;align-items:center;gap:8px;${sel?'outline:2px solid var(--ink);outline-offset:1px;font-weight:700':''}"><span style="width:18px;height:18px;border-radius:5px;background:${p.l.board};box-shadow:inset 0 0 0 2px ${p.l.bm}"></span>${p.n}${sel?' ✓':''}</button>`}).join('')}</div>
     <div class="row" style="gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
       ${rol()!=='soporte'?'':b.activa===false?'<span class="chip warn">servicio pausado</span><button class="btn small" data-act="bo-activar">Reactivar</button>':'<span class="chip">servicio activo</span><button class="btn small" data-act="bo-pausar">Pausar servicio</button>'}
@@ -2453,7 +2514,7 @@ function panelAccesoSoporte(){
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(!b)return;
   if(b.dataset.act==='acc-dar')accDar(+b.dataset.id);
   if(b.dataset.act==='acc-quitar')accQuitar()});
-window.__arrancar=()=>{fbCabecera();arrancar(0);if(rol()==='soporte'){accSubs();accRegistrar('entrada','Entró a los datos')}else if(rol()==='duena')accSubs()};
+window.__arrancar=()=>{fbCabecera();arrancar(0);if(rol()==='soporte'){accSubs();accRegistrar('entrada','Entró a los datos')}else if(rol()==='duena'){accSubs();fbSubUsuarios()}};
 if(window.__arrancarPend)window.__arrancar();
 </script>
 
